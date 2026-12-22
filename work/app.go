@@ -151,6 +151,14 @@ type application struct {
 	bqLoading     bool
 	bqFailed      time.Time // when the list last did not come
 	bqFetch       func(context.Context) ([]byte, error)
+
+	// mt5List are the symbols of the MetaTrader 5 terminal, read through its
+	// bridge: see mt5_feed.go.
+	mt5List    []market.Instrument
+	mt5ByID    map[string]int
+	mt5Loading bool
+	mt5Retry   bool // a load is waiting to try again
+
 	// The search's instrument lists, cached on disk so it works before they
 	// come. The fetchers are fields so it can be tested without a network.
 	allFetch, perpFetch, othersFetch func(context.Context) ([]market.Ticker, error)
@@ -515,6 +523,7 @@ func (a *application) start() {
 	a.loadOanda()
 	a.loadBiquote()
 	a.loadExness()
+	a.loadMT5()
 	a.loadIcons(false)
 	a.spawn(a.syncClock)
 	a.watchUpdates()
@@ -1297,7 +1306,7 @@ func (a *application) foundFor(query string) *foundCache {
 	if !f.done || f.q != q || f.gen != a.searchGen || !slices.Equal(f.watch, watch) {
 		pairs := slices.Concat(a.all, a.perps, a.others)
 		if q == "" {
-			hits := browseHits(pairs, watch, a.oandaList, a.bqList, a.exnessList)
+			hits := browseHits(pairs, watch, a.oandaList, a.bqList, a.exnessList, a.mt5List)
 			*f = foundCache{done: true, gen: a.searchGen, watch: slices.Clone(watch), hits: hits, groups: groupHits(hits, a.oandaKinds, a.bqKinds)}
 			return f
 		}
@@ -1312,7 +1321,7 @@ func (a *application) foundFor(query string) *foundCache {
 			in.Alias = q // found by the ticker as it was written
 			local = slices.Concat(local, []market.Instrument{in})
 		}
-		hits := searchAll(q, pairs, slices.Concat(local, a.oandaList, a.bqList, a.exnessList, a.nse.list, a.psx.list, a.moex.list, a.saudi.list), a.stocksFor(q), a.zhFound[q], math.MaxInt)
+		hits := searchAll(q, pairs, slices.Concat(local, a.oandaList, a.bqList, a.exnessList, a.mt5List, a.nse.list, a.psx.list, a.moex.list, a.saudi.list), a.stocksFor(q), a.zhFound[q], math.MaxInt)
 		*f = foundCache{done: true, q: q, gen: a.searchGen, hits: hits, groups: groupHits(hits, a.oandaKinds, a.bqKinds)}
 	}
 	return f
@@ -1762,6 +1771,8 @@ func (a *application) feedOf(sym string) market.Feed {
 		return a.bq
 	case market.IsExness(sym):
 		return a.exnessFeed()
+	case market.IsMT5(sym):
+		return a.mt5Feed()
 	case market.IsPSX(sym):
 		return a.dps
 	case market.IsMOEX(sym):
@@ -1850,6 +1861,8 @@ func byFeed(names []string) (groups [][]string) {
 			return "biquote"
 		case market.IsExness(n):
 			return "exness"
+		case market.IsMT5(n):
+			return "mt5"
 		case market.IsPSX(n):
 			return "psx"
 		case market.IsMOEX(n):
@@ -1871,7 +1884,7 @@ func byFeed(names []string) (groups [][]string) {
 	for _, ex := range market.Exchanges {
 		order = append(order, ex.Name, ex.Name+".P")
 	}
-	for _, s := range append(order, "yahoo", "east", "cnfuture", "oanda", "biquote", "exness", "psx", "moex", "tadawul") {
+	for _, s := range append(order, "yahoo", "east", "cnfuture", "oanda", "biquote", "exness", "mt5", "psx", "moex", "tadawul") {
 		if g := by[s]; len(g) > 0 {
 			groups = append(groups, g)
 		}
@@ -2160,6 +2173,9 @@ func (a *application) names(sym string) (base, quote string) {
 	if code, ok := strings.CutPrefix(sym, "EXNESS:"); ok { // the account's own code: XAUUSD, XAUUSDm
 		return code, ""
 	}
+	if code, ok := strings.CutPrefix(sym, "MT5:"); ok { // the terminal's own code: EURUSD.a, #AAPL
+		return code, ""
+	}
 	return splitPair(market.Code(sym)) // a perpetual: as its pair
 }
 
@@ -2205,6 +2221,9 @@ func (a *application) tick(sym string) float64 {
 	if i, ok := a.exnessByID[sym]; ok && a.exnessList[i].Tick > 0 {
 		return a.exnessList[i].Tick
 	}
+	if i, ok := a.mt5ByID[sym]; ok && a.mt5List[i].Tick > 0 {
+		return a.mt5List[i].Tick
+	}
 	if i, ok := a.bqByID[sym]; ok && a.bqList[i].Tick > 0 {
 		return a.bqList[i].Tick // the search knows its markets' steps before they are opened
 	}
@@ -2223,6 +2242,12 @@ func (a *application) after(sym string) string {
 	if market.IsExness(sym) { // what the account calls it
 		if s, ok := a.infos[sym]; ok && s.Desc != "" {
 			return " " + s.Desc
+		}
+		return ""
+	}
+	if market.IsMT5(sym) { // what the broker calls it: "Euro vs US Dollar"
+		if i, ok := a.mt5ByID[sym]; ok && a.mt5List[i].Name != "" {
+			return " " + a.mt5List[i].Name
 		}
 		return ""
 	}
@@ -2331,6 +2356,9 @@ func (a *application) venue(sym string) string {
 	if market.IsExness(sym) {
 		return "Exness"
 	}
+	if market.IsMT5(sym) {
+		return "MT5"
+	}
 	if market.IsBiquote(sym) {
 		return "Biquote"
 	}
@@ -2367,6 +2395,9 @@ func exchangeTag(sym string) string {
 	}
 	if market.IsExness(sym) {
 		return "Exness"
+	}
+	if market.IsMT5(sym) {
+		return "MT5"
 	}
 	if market.IsBiquote(sym) {
 		return "Biquote"
