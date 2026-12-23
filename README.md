@@ -68,6 +68,7 @@ OpenBar combines **11 global asset classes** in one instant symbol search (<kbd>
 | **Japan Stocks & Nikkei 225** | `TSE:7203`, `TSE:130A`, `TVC:NI225` | Yahoo Finance + Eastmoney search | Tokyo Stock Exchange 20-min delayed, Nikkei 225 30-min delayed; found by Chinese name (`丰田`) or code (`7203`) |
 | **European Stocks & UCITS ETFs** | `EURONEXT:MC`, `XAMS:ASML`, `XETR:SAP`, `XETR:VWCE`, `LSE:CSPX`, `SIX:NESN`, `MIL:RACE`, `BME:SAN` | Yahoo Finance | Euronext (Paris `EURONEXT:` ↔ `.PA`, Amsterdam `XAMS:` ↔ `.AS`, Brussels `XBRU:` ↔ `.BR`, Lisbon `XLIS:` ↔ `.LS`), Xetra `XETR:` ↔ `.DE`, LSE `LSE:` ↔ `.L`, SIX `SIX:` ↔ `.SW`, Borsa Italiana `MIL:` ↔ `.MI`, BME `BME:` ↔ `.MC`; 15-min delayed, each on its own clock (9:00–17:30, London and Lisbon 8:00–16:30) with its currency (EUR, GBX/GBP/USD, CHF) in the legend; find them by name (`nestle`, `vwce`) or by Yahoo ticker (`SAP.DE`, `CSPX.L`) |
 | **Exness CFDs** | `EXNESS:XAUUSD`, `EXNESS:EURUSD`, `EXNESS:BTCUSD` | Your Exness account through the Exness Trader API 1.0.2 | Candles from 1 second (`S1`/`S5`/`S15`) up; live bid ticks over a signed WebSocket; set up the account in the Exchange API dialog |
+| **MetaTrader 5** | `MT5:EURUSD`, `MT5:US30.cash`, `MT5:#AAPL` | Your broker, through the MT5 terminal on the same Windows PC | Every symbol the broker has, with MT5's own candles and live bid; [needs a small bridge program](#metatrader-5) |
 
 <details>
 <summary>Expand data source notes, proxy handling, and local storage paths</summary>
@@ -185,70 +186,16 @@ Download `v0.20.4` from [GitHub Releases](https://github.com/margbug01/OpenBar/r
 - **Linux (x64, GTK 4.14+)**: Install `OpenBar-v0.20.4-linux-amd64.deb` (Debian 13+, Ubuntu 24.04+) or `OpenBar-v0.20.4-linux-amd64.rpm` (Fedora, openSUSE), which pull in GTK and add the `openbar` command; on Arch Linux, download `PKGBUILD` and run `makepkg -si`; or install for your user in `~/.local`, where in-app updates work, with `curl -fsSL https://github.com/margbug01/OpenBar/releases/latest/download/install.sh | sh`. Packages from deb, rpm or the PKGBUILD update with the next package, not in the app.
 - **Language & self-updates**: Follows OS locale automatically (English or Simplified Chinese; switchable under **Settings › Canvas › Language**). Checks GitHub on startup and every 12 hours, applying Ed25519-verified binary delta patches via **Settings › About**.
 
-## MT5 data (use your own MetaTrader 5 as the data source)
+### MetaTrader 5
 
-This fork adds **MT5** as a data source. Every symbol your MetaTrader 5 broker offers shows up in
-OpenBar as `MT5:SYMBOL`: forex, metals, indices, crypto CFDs, stocks, and anything else your broker lists.
-You get MT5's own candles and timeframes, live bars, and live prices, with no API key and no extra account.
+OpenBar reads your broker's markets from the MT5 terminal on the same Windows PC, through a small read-only Python program, [`mt5_bridge.py`](tools/mt5_bridge). It listens on `127.0.0.1` only, refuses web pages, and never trades.
 
-> **Status:** early version. It was written against a simulated terminal and needs more testing on real
-> brokers. Please [open an issue](../../issues) if something looks wrong.
+1. Open MT5, log in (a demo account works) and keep it open.
+2. Install [Python 3.12](https://www.python.org/downloads/) (64-bit), then run `pip install MetaTrader5 aiohttp tzdata`.
+3. Download [`mt5_bridge.py`](https://raw.githubusercontent.com/margbug01/OpenBar/main/tools/mt5_bridge/mt5_bridge.py) and run `python mt5_bridge.py`. Keep its window open.
+4. In OpenBar, press `Ctrl+K`, set **Exchange** to **MT5**, and pick a market.
 
-**What you need**
-
-- Windows 10 or 11 (64-bit)
-- MetaTrader 5, installed and logged in to any account (a demo account works)
-- Python 3.12 (64-bit)
-
-**Set up**
-
-1. Open MT5 and log in. Keep it open.
-2. Install the parts the bridge needs. In Command Prompt:
-   ```
-   pip install MetaTrader5 aiohttp tzdata
-   ```
-3. Start the bridge from the `tools/mt5_bridge` folder:
-   ```
-   python mt5_bridge.py --server-tz ny
-   ```
-   You should see `OpenBar MT5 bridge on http://127.0.0.1:8765`. Keep this window open.
-4. Start OpenBar. Click the symbol name at the top, or press `Ctrl+K`, and search for your symbol.
-   Pick the result named `MT5:...`. If you started OpenBar first, it finds the bridge within about 15 seconds.
-
-**Server time (important)**
-
-MT5 stamps candles in your broker's server time. The bridge converts them to UTC, so it must know your
-broker's offset. In MT5, check it with any "server time vs GMT" indicator.
-
-| Your broker | Start the bridge with |
-| --- | --- |
-| UTC+2 in winter, UTC+3 in US summer (most forex brokers) | `--server-tz ny` |
-| A fixed offset, for example always UTC+3 | `--server-tz 3` |
-| On UTC | `--server-tz 0` |
-| Not sure | leave it out (`auto`): it reads the offset from a live tick while markets are open |
-
-If candles look shifted by 1 to 3 hours compared with MT5, this setting is the cause.
-
-**Options**
-
-| Option | What it does |
-| --- | --- |
-| `--port 8766` | Use another port. Set the environment variable `OPENBAR_MT5_URL=http://127.0.0.1:8766` before starting OpenBar. |
-| `--terminal "C:\...\terminal64.exe"` | Pick a specific or portable MT5 install. Run one bridge per terminal, each on its own port. |
-
-**Good to know**
-
-- **Read-only.** The bridge only reads prices and candles. It cannot place, change, or close orders.
-- **Private.** It listens on your own computer only and refuses requests that come from web pages.
-- **Market Watch.** Opening a symbol that is not in MT5's Market Watch adds it there. MT5 limits how many
-  symbols Market Watch can hold, so remove the ones you no longer use.
-- **Prices and volume.** Bars use the bid price and MT5's tick volume. There are no seconds bars.
-- **Your broker's data.** The prices come from your own broker account. Check your broker's terms before
-  you share or resell them.
-- **No MT5 handy?** `python test_bridge.py` in `tools/mt5_bridge` runs the bridge against a fake terminal.
-
-*MetaTrader is a trademark of MetaQuotes Ltd. This project is not affiliated with MetaQuotes or any broker.
-OpenBar is by [margbug01](https://github.com/margbug01/OpenBar) and is MIT licensed.*
+If candles are hours off from MT5's, set the broker's server time with `--server-tz`; see the [bridge's guide](tools/mt5_bridge/README.md).
 
 ### Build from Source
 
