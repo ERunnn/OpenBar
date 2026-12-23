@@ -190,6 +190,23 @@ func TestMCPAddsAScript(t *testing.T) {
 	})
 }
 
+// A script Notepad saved with a BOM reads without it, and saves with it too.
+func TestMCPScriptWithBOM(t *testing.T) {
+	a, dir := customApp(t)
+	a.set.AIScripts = true
+	file := filepath.Join(dir, "S.pine")
+	write(t, file, "\ufeff"+aiBefore)
+	files, _ := readScripts(dir, nil)
+	a.takeScripts(files, true)
+	c, _ := serveScripts(t, a)
+	if got, _, text := c.tool("pine_read", map[string]any{"name": "S"}); got["source"] != aiBefore {
+		t.Fatalf("read: %s", text)
+	}
+	if _, bad, text := c.tool("pine_write", map[string]any{"name": "S", "source": "\ufeff" + aiAfter}); bad || readFile(t, file) != aiAfter {
+		t.Fatalf("save: %s", text)
+	}
+}
+
 // Nothing but a plain new .pine in the scripts folder can be made.
 func TestMCPRefusesBadNames(t *testing.T) {
 	a, dir := customApp(t)

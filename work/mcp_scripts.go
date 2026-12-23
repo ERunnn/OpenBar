@@ -146,7 +146,7 @@ func mcpReadScript(ctx context.Context, a *application, raw json.RawMessage) (an
 			return
 		}
 		s := a.mcpScriptOf(k)
-		s.Source = string(src)
+		s.Source = strings.TrimPrefix(string(src), "\ufeff") // Notepad's, which the compiler does not take
 		out = s
 	})
 	return out, cmp.Or(err, fail)
@@ -163,6 +163,7 @@ func mcpWriteScript(ctx context.Context, a *application, raw json.RawMessage) (a
 	if err := a.mcpScriptAccess(ctx, !args.CheckOnly); err != nil {
 		return nil, err
 	}
+	args.Source = strings.TrimPrefix(args.Source, "\ufeff")
 	if len(args.Source) > maxMCPScript {
 		return nil, fmt.Errorf("the script is %d bytes, over the limit of %d. Nothing was saved", len(args.Source), maxMCPScript)
 	}
