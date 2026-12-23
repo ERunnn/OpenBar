@@ -164,7 +164,8 @@ func csvText(s string) string {
 
 func csvPlain(s string) string { return strings.TrimPrefix(s, "'") }
 
-// strategyInputsCSV is inputs as a CSV file.
+// strategyInputsCSV is inputs as a CSV file, with a BOM when it is not all
+// ASCII: Excel reads it in the system's own encoding without one.
 func strategyInputsCSV(inputs []strategyInput) []byte {
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
@@ -182,6 +183,9 @@ func strategyInputsCSV(inputs []strategyInput) []byte {
 		w.Write([]string{csvText(in.name), value})
 	}
 	w.Flush()
+	if slices.ContainsFunc(buf.Bytes(), func(b byte) bool { return b >= utf8.RuneSelf }) {
+		return append([]byte("\ufeff"), buf.Bytes()...)
+	}
 	return buf.Bytes()
 }
 

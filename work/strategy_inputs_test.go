@@ -145,7 +145,7 @@ func importCSV(t *testing.T, a *application, tt *ui.Tester, file string) {
 	click(t, tt, lang.T("导入 CSV"))
 }
 
-const everyInputCSV = `parameter,value
+const everyInputCSV = "\ufeff" + `parameter,value
 Length (Fast),12
 Length (Slow),21
 '+Shift,-1.25
@@ -191,6 +191,11 @@ func TestStrategyInputsRoundTrip(t *testing.T) {
 	if !tt.HasExactText("已加载 9 个参数") {
 		t.Errorf("the dialog does not say what it loaded: %q", tt.Texts())
 	}
+	click(t, tt, "样式")
+	if tt.HasExactText("已加载 9 个参数") {
+		t.Error("the style page says what the inputs loaded")
+	}
+	click(t, tt, "输入")
 
 	// A text that is an escape itself comes back too.
 	ind.Params[4] = 2
@@ -255,6 +260,12 @@ plot(ta.sma(close, a) + ta.sma(close, b))
 	importCSV(t, a, tt, "parameter,value\nLength #2,20\nLength,30\n")
 	if want := []float64{1, 20}; !slices.Equal(ind.Params, want) {
 		t.Errorf("inputs %v, want %v", ind.Params, want)
+	}
+	var file string // all ASCII: no BOM in the way of a script reading it
+	a.saveCSV = func(n string, data []byte) (string, error) { file = string(data); return n, nil }
+	click(t, tt, "导出 CSV")
+	if want := "parameter,value\nLength #1,1\nLength #2,20\n"; file != want {
+		t.Errorf("saved %q, want %q", file, want)
 	}
 }
 

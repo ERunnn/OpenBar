@@ -1148,7 +1148,7 @@ func (a *application) indicatorDialog(t *ui.Theme, k palette) {
 		height := func() float32 { return min(640, size.Get().Height-48) }
 		saidH := func() float32 {
 			switch s := said.Get(); {
-			case s == "":
+			case s == "" || indTabs[tabValue.Get()] != "输入":
 				return 0
 			case strings.Contains(s, "\n"):
 				return 76
@@ -1191,7 +1191,7 @@ func (a *application) indicatorDialog(t *ui.Theme, k palette) {
 					})
 				}
 			})
-			ui.Show(func() bool { return said.Get() != "" }, func() {
+			ui.Show(func() bool { return saidH() > 0 }, func() {
 				ui.ScrollView().Key("inputs-said").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(saidH), mygostyle.NoShrink(true), mygostyle.Background(k.field)).Children(func() {
 					ui.Text(said.Get).Style(mygostyle.FontSize(12), mygostyle.Padding(8, 24))
 				})
