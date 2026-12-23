@@ -42,6 +42,7 @@ type Script struct {
 	Strategy     StrategyConfig
 	Warnings     []*Error // what OpenBar skips
 
+	fixed             []fixedInput
 	late              func() *Script
 	globalTail        bool
 	lastHistory       bool
@@ -85,6 +86,35 @@ type Input struct {
 	// Group heads the inputs it is given to in the settings; those of one
 	// Inline share a line there.
 	Group, Inline string
+}
+
+// fixedInput is an input.time, input.session, input.symbol or
+// input.text_area: not to be set, so not one of Inputs.
+type fixedInput struct {
+	in   Input
+	at   int // how many of Inputs come before it
+	text func(*Machine) string
+}
+
+// FixedInput is an input that is not to be set: Fixed is its value as text,
+// a time in the exchange's zone, and At how many of Inputs come before it.
+type FixedInput struct {
+	Input
+	At int
+}
+
+// FixedInputs are the inputs the script leaves out of Inputs, as the last
+// run had them.
+func (m *Machine) FixedInputs() []FixedInput {
+	if m.n == 0 {
+		return nil
+	}
+	var out []FixedInput
+	for _, f := range m.s.fixed {
+		f.in.Fixed = f.text(m)
+		out = append(out, FixedInput{f.in, f.at})
+	}
+	return out
 }
 
 // Sources are what input.source picks from.

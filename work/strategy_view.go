@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -33,6 +34,8 @@ type strategyRangeState struct {
 	invalid          string
 	cacheKey         string
 	result           *pine.StrategyResult
+	params           []float64 // the inputs result was worked out with
+	first, last      int64     // and the first and last bars
 }
 
 // strategyRangeBounds resolves the selected range against the loaded bars, in
@@ -122,6 +125,7 @@ func (a *application) strategyRangedResult(e strategyEntry, from, to time.Time) 
 	var res *pine.StrategyResult
 	if len(subset) > 0 {
 		res = e.kind.script.Run(nil, subset, e.ind.Params, 0, env).Strategy
+		r.params, r.first, r.last = slices.Clone(e.ind.Params), subset[0].T, subset[len(subset)-1].T
 	}
 	r.cacheKey, r.result = key, res
 	return res
