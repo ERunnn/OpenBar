@@ -1810,7 +1810,9 @@ func secondsKey(key string) bool {
 // 分时: its own bar size, and the feed as it is, for every other.
 func (a *application) barFeed(sym string) market.Feed {
 	f := a.barFeedOf(sym)
-	if a.icons.dir != "" {
+	// MT5's are on this computer already, and what is kept of them would
+	// outlive a change of broker or of its server time.
+	if a.icons.dir != "" && !market.IsMT5(sym) {
 		a.syncKlinePolicy()
 		a.klines.setLimitMB(a.set.KlineCacheMB)
 		source, kind, profile := a.klineProfile(sym)
@@ -2245,10 +2247,14 @@ func (a *application) after(sym string) string {
 		return ""
 	}
 	if market.IsMT5(sym) { // what the broker calls it: "Euro vs US Dollar"
-		if i, ok := a.mt5ByID[sym]; ok && a.mt5List[i].Name != "" {
-			return " " + a.mt5List[i].Name
+		desc := a.infos[sym].Desc
+		if i, ok := a.mt5ByID[sym]; ok && desc == "" {
+			desc = a.mt5List[i].Name
 		}
-		return ""
+		if desc == "" || market.MT5Name(desc) == sym { // Deriv's "Volatility 75 Index" is described as itself
+			return ""
+		}
+		return " " + desc
 	}
 	if market.IsOanda(sym) { // what it is, as OANDA names it: "Gold/USD"
 		if s, ok := a.infos[sym]; ok && s.Desc != "" {

@@ -121,7 +121,8 @@ func (a *application) newsQuery(sym string) string {
 	if code, ok := strings.CutPrefix(sym, "EXNESS:"); ok {
 		return code
 	}
-	if code, ok := strings.CutPrefix(sym, "MT5:"); ok {
+	if code, ok := strings.CutPrefix(sym, "MT5:"); ok { // without the broker's marks: #AAPL, EURUSD.a
+		code, _, _ = strings.Cut(strings.TrimPrefix(code, "#"), ".")
 		return code
 	}
 	if base == "" || market.IsOanda(sym) {
