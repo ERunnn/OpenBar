@@ -1140,10 +1140,28 @@ func (a *application) indicatorDialog(t *ui.Theme, k palette) {
 	a.indTab = min(max(a.indTab, 0), len(indTabs)-1)
 	reset := ui.NewSignal(0)
 	tabValue := ui.NewSignal(a.indTab)
+	strategy := strategyKindUsable(kind)
+	said := ui.NewSignal("") // how the last import or export went
 	dialogBase(&a.indDialog, func(backdrop, panel ui.Element) {
 		backdrop.Style(mygostyle.Background(mygostyle.RGBA(0, 0, 0, 0.45)))
 		const headerH, tabsH, footerH = 56, 40, 64
 		height := func() float32 { return min(640, size.Get().Height-48) }
+		saidH := func() float32 {
+			switch s := said.Get(); {
+			case s == "" || indTabs[tabValue.Get()] != "输入":
+				return 0
+			case strings.Contains(s, "\n"):
+				return 76
+			}
+			return 44
+		}
+		pageH := func() float32 {
+			h := height() - headerH - tabsH - footerH - 2 - saidH()
+			if strategy {
+				h -= strategyFiguresH
+			}
+			return max(0, h)
+		}
 
 		panel.Style(mygostyle.Width(540), mygostyle.MaxHeight(height), mygostyle.Radius(10), mygostyle.Background(k.bg), mygostyle.BorderWidth(1), mygostyle.BorderColor(k.line), mygostyle.Shadow(mygostyle.BoxShadow{Y: 12, Blur: 40, Color: mygostyle.RGBA(0, 0, 0, 0.35)})).Label(lang.F("%s 设置", kind.short))
 		ui.Column().Style(mygostyle.Width(mygostyle.Fill)).Children(func() {
@@ -1154,11 +1172,34 @@ func (a *application) indicatorDialog(t *ui.Theme, k palette) {
 			}
 			ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(tabsH), mygostyle.NoShrink(true), mygostyle.Padding(0, 24, 6, 24)).Children(func() {
 				ui.Tabs(tabValue, shown...).OnChange(func() { a.indTab = tabValue.Peek() }).Key("indicator-tabs")
+				if strategy {
+					ui.Box().Style(mygostyle.Grow(1))
+					ui.Show(func() bool { return indTabs[tabValue.Get()] == "输入" }, func() {
+						ui.Row().Style(mygostyle.Gap(8), mygostyle.NoShrink(true), mygostyle.Align(mygostyle.Center)).Children(func() {
+							ui.Button(lang.T("导入 CSV")).Tooltip(lang.T("从 CSV 文件填入参数")).OnClick(func() {
+								if s := a.importStrategyInputs(kind, ind); s != "" {
+									said.Set(s)
+									reset.Update(func(rev int) int { return rev + 1 })
+								}
+							})
+							ui.Button(lang.T("导出 CSV")).Tooltip(lang.T("把现在的参数存成 CSV 文件")).OnClick(func() {
+								if s := a.exportStrategyInputs(kind, ind); s != "" {
+									said.Set(s)
+								}
+							})
+						})
+					})
+				}
+			})
+			ui.Show(func() bool { return saidH() > 0 }, func() {
+				ui.ScrollView().Key("inputs-said").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(saidH), mygostyle.NoShrink(true), mygostyle.Background(k.field)).Children(func() {
+					ui.Text(said.Get).Style(mygostyle.FontSize(12), mygostyle.Padding(8, 24))
+				})
 			})
 			ui.Dynamic(func() {
 				reset.Get()
 				tab := indTabs[tabValue.Get()]
-				ui.ScrollView().Key("ind-settings-"+id+"-"+tab).Style(mygostyle.Grow(1), mygostyle.Width(mygostyle.Fill), mygostyle.MinHeight(0), mygostyle.MaxHeight(func() float32 { return max(0, height()-headerH-tabsH-footerH-2) })).Children(func() {
+				ui.ScrollView().Key("ind-settings-"+id+"-"+tab).Style(mygostyle.Grow(1), mygostyle.Width(mygostyle.Fill), mygostyle.MinHeight(0), mygostyle.MaxHeight(pageH)).Children(func() {
 					ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, 28, 16, 24)).Children(func() {
 						switch tab {
 						case "输入":
@@ -1171,6 +1212,9 @@ func (a *application) indicatorDialog(t *ui.Theme, k palette) {
 					})
 				})
 			})
+			if strategy {
+				a.strategyLive(t, k, ind)
+			}
 			ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(footerH), mygostyle.NoShrink(true), mygostyle.Padding(0, 20), mygostyle.Gap(10), mygostyle.Align(mygostyle.Center), mygostyle.BorderColor(k.line), mygostyle.BorderWidth(1, 0, 0, 0)).Children(func() {
 				ui.Button(lang.T("恢复默认")).OnClick(func() {
 					fresh := indicator{ID: ind.ID, Kind: ind.Kind, Hidden: ind.Hidden, Height: ind.Height}
