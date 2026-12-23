@@ -1,6 +1,7 @@
 package market
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -66,7 +67,7 @@ func TestEuropeTickers(t *testing.T) {
 
 // Each trades straight from its open to its close on its own clock: Paris,
 // Frankfurt, Zurich, Milan and Madrid 9:00 to 17:30, London 8:00 to 16:30,
-// Lisbon an hour behind Paris, Bucharest 10:00 to 17:45; the day lines fall on
+// Lisbon an hour behind Paris, Bucharest 10:00 to 18:00; the day lines fall on
 // the open, summer and winter alike.
 func TestEuropeSessions(t *testing.T) {
 	for _, c := range []struct {
@@ -82,8 +83,8 @@ func TestEuropeSessions(t *testing.T) {
 		{"SIX:NESN", "Europe/Zurich", 9, 510, 3},
 		{"MIL:ENI", "Europe/Rome", 9, 510, 3},
 		{"BME:ITX", "Europe/Madrid", 9, 510, 3},
-		{"BVB:TLV", "Europe/Bucharest", 10, 465, 2},
-		{"BVB:BET", "Europe/Bucharest", 10, 465, 2},
+		{"BVB:TLV", "Europe/Bucharest", 10, 480, 2},
+		{"BVB:BET", "Europe/Bucharest", 10, 480, 2},
 	} {
 		in, _ := InstrumentOf(c.id)
 		if in.Minutes() != c.minutes {
@@ -177,13 +178,63 @@ func TestBucharestCatalog(t *testing.T) {
 		t.Errorf("%d BVB markets in the catalog, want 277", count)
 	}
 	for _, c := range []struct{ q, id, name string }{
-		{"TRP.RO", "BVB:TRP", "Teraplast S.A."},
+		{"TRP.RO", "BVB:TRP", "TeraPlast S.A."},
 		{"TEL.RO", "BVB:TEL", "CNTEE Transelectrica SA"},
 		{"M.RO", "BVB:M", "Med Life S.A."},
 		{"WINE.RO", "BVB:WINE", "Purcari Wineries Public Company Limited"},
 	} {
 		if in, ok := EuShare(c.q); !ok || in.ID != c.id || in.Name != c.name {
 			t.Errorf("%s: %+v %v, want %s %q", c.q, in, ok, c.id, c.name)
+		}
+	}
+}
+
+// Yahoo has no days of the BET index but the newest: they are made of its
+// hours, from the open, and its weeks and months of those.
+func TestBucharestIndexDaysFromHours(t *testing.T) {
+	now := time.Now().In(bucharest)
+	end := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, bucharest)
+	var times []int64
+	var closes []float64
+	type bar struct {
+		T int64
+		C float64
+	}
+	want := map[string][]bar{}
+	periods := map[string]string{}
+	for d := end.AddDate(0, 0, -100); d.Before(end); d = d.AddDate(0, 0, 1) {
+		if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+			continue
+		}
+		open := time.Date(d.Year(), d.Month(), d.Day(), 10, 0, 0, 0, bucharest)
+		for h := range 8 {
+			times = append(times, open.Add(time.Duration(h)*time.Hour).Unix())
+			closes = append(closes, float64(len(times)))
+		}
+		year, week := d.ISOWeek()
+		for interval, period := range map[string]string{"1d": d.Format("01-02"), "1w": fmt.Sprint(year, week), "1M": d.Format("2006-01")} {
+			if periods[interval] != period {
+				periods[interval] = period
+				want[interval] = append(want[interval], bar{T: open.UnixMilli()})
+			}
+			want[interval][len(want[interval])-1].C = float64(len(times))
+		}
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.URL.Query().Get("interval"); got != "1h" {
+			t.Errorf("asked for %s bars", got)
+		}
+		w.Write(chartBody("1h", times, closes, make([]float64, len(times)), ""))
+	}))
+	defer srv.Close()
+	for interval, all := range want {
+		bars, err := Yahoo{HTTP: srv.Client(), Base: srv.URL}.Klines(t.Context(), "BVB:BET", interval, end.UnixMilli()-1, 2)
+		var got []bar
+		for _, b := range bars {
+			got = append(got, bar{b.T, b.C})
+		}
+		if want := all[len(all)-2:]; err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: %v %v, want %v", interval, got, err, want)
 		}
 	}
 }

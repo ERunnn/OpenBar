@@ -67,7 +67,7 @@ OpenBar 在同一个全局搜索框（<kbd>⌘K</kbd> 或直接打字）和自�
 | **韩股与 VIX** | `KRX:000660`、`CBOE:VIX` | Yahoo Finance | KOSPI 主板晚 20 分钟，Cboe VIX 晚 15 分钟 |
 | **日股与日经 225** | `TSE:7203`、`TSE:130A`、`TVC:NI225` | Yahoo Finance + 东方财富搜索 | 东京证券交易所晚 20 分钟，日经 225 晚 30 分钟；可用中文名（`丰田`）或代码（`7203`）搜索 |
 | **欧股与 UCITS ETF** | `EURONEXT:MC`、`XAMS:ASML`、`XETR:SAP`、`XETR:VWCE`、`LSE:CSPX`、`SIX:NESN`、`MIL:RACE`、`BME:SAN` | Yahoo Finance | 泛欧交易所（巴黎 `EURONEXT:` ↔ `.PA`、阿姆斯特丹 `XAMS:` ↔ `.AS`、布鲁塞尔 `XBRU:` ↔ `.BR`、里斯本 `XLIS:` ↔ `.LS`）、Xetra `XETR:` ↔ `.DE`、伦敦证券交易所 `LSE:` ↔ `.L`、瑞士证券交易所 `SIX:` ↔ `.SW`、意大利证券交易所 `MIL:` ↔ `.MI`、马德里证券交易所 `BME:` ↔ `.MC`；晚 15 分钟，按各自当地时间切日（9:00–17:30，伦敦与里斯本 8:00–16:30），图例标出计价货币（EUR、GBX/GBP/USD、CHF）；可用名称（`nestle`、`vwce`、`雀巢`）或 Yahoo 代码（`SAP.DE`、`CSPX.L`）搜索 |
-| **布加勒斯特证券交易所（BVB）** | `BVB:TLV`、`BVB:SNP`、`BVB:H2O`、`BVB:BET` | Yahoo Finance | Yahoo 有行情的 276 只罗马尼亚股票（另有基金）和 BET 指数，代码 `BVB:` ↔ `.RO`（如 `TLV.RO`、指数 `^BET.RO`）；晚 15 分钟，按布加勒斯特时间 10:00–17:45 切日，计价货币 RON；可用名称（`banca transilvania`、`hidroelectrica`）或 Yahoo 代码（`TLV.RO`）搜索 |
+| **布加勒斯特证券交易所（BVB）** | `BVB:TLV`、`BVB:SNP`、`BVB:H2O`、`BVB:BET` | Yahoo Finance | Yahoo 有行情的 276 只罗马尼亚股票（另有基金）和 BET 指数，代码 `BVB:` ↔ `.RO`（如 `TLV.RO`、指数 `^BET.RO`）；晚 15 分钟，按布加勒斯特时间 10:00–18:00 切日，计价货币 RON；可用名称（`banca transilvania`、`hidroelectrica`）或 Yahoo 代码（`TLV.RO`）搜索 |
 | **Exness 差价合约** | `EXNESS:XAUUSD`、`EXNESS:EURUSD`、`EXNESS:BTCUSD` | 你自己的 Exness 账户（Exness Trader API 1.0.2） | K 线最小 1 秒（`S1`/`S5`/`S15`），签名 WebSocket 实时 bid 报价；在「交易所 API」里配置账户 |
 | **MetaTrader 5** | `MT5:EURUSD`、`MT5:US30.cash`、`MT5:#AAPL` | 你自己的券商，经同一台 Windows 电脑上的 MT5 终端 | 券商的全部品种，MT5 自己的 K 线和实时 bid 报价；[要运行一个小的桥接程序](#metatrader-5) |
 

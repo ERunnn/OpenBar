@@ -32,7 +32,7 @@ var euExchanges = []euExchange{
 	{"SIX", ".SW", "瑞士证券交易所", "eu", zone("Europe/Zurich", 1), hm(9, 0), hm(17, 30), "CHF", "XSWX"},
 	{"MIL", ".MI", "意大利证券交易所", "eu", zone("Europe/Rome", 1), hm(9, 0), hm(17, 30), "EUR", "XMIL"},
 	{"BME", ".MC", "马德里证券交易所", "eu", zone("Europe/Madrid", 1), hm(9, 0), hm(17, 30), "EUR", "XMAD"},
-	{"BVB", ".RO", "布加勒斯特证券交易所", "eu", zone("Europe/Bucharest", 2), hm(10, 0), hm(17, 45), "RON", "XBSE"},
+	{"BVB", ".RO", "布加勒斯特证券交易所", "eu", zone("Europe/Bucharest", 2), hm(10, 0), hm(18, 0), "RON", "XBSE"},
 }
 
 // euDelay is how late Yahoo shows Europe's exchanges.

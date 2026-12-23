@@ -89,7 +89,7 @@ var Indices = []Instrument{
 	moexIndex("RTSI", "俄罗斯 RTS 指数", "RTS Index"),
 	tadawulIndex("TASI", ".TASI", "沙特 TASI 指数", "Tadawul All Share Index"),
 	{ID: "BVB:BET", Code: "BET", Name: "布加勒斯特 BET 指数", Alias: "Bucharest BET Index", Pinyin: "bu jia le si te", Ticker: "^BET.RO", Tick: 0.01, Index: true,
-		Loc: bucharest, Opens: hm(10, 0), Closes: hm(17, 45), Delay: 15 * time.Minute, Venue: "布加勒斯特证券交易所", Currency: "RON"},
+		HoursOnly: true, Loc: bucharest, Opens: hm(10, 0), Closes: hm(18, 0), Delay: 15 * time.Minute, Venue: "布加勒斯特证券交易所", Currency: "RON"},
 }
 
 // Forex are the currency pairs OpenBar offers, from Yahoo (EURUSD=X): the
@@ -134,7 +134,9 @@ func fx(base, quote, name, pinyin string) Instrument {
 	case "CNY", "RON":
 		tick = 0.0001
 	}
-	return Instrument{ID: "FX:" + base + quote, Code: base + "/" + quote, Name: name, Alias: strings.ReplaceAll(name, "/", ""), Pinyin: pinyin,
+	// Yahoo has the leu's days against these three from its hours alone.
+	hoursOnly := quote == "RON" && (base == "CHF" || base == "CAD" || base == "JPY")
+	return Instrument{HoursOnly: hoursOnly, ID: "FX:" + base + quote, Code: base + "/" + quote, Name: name, Alias: strings.ReplaceAll(name, "/", ""), Pinyin: pinyin,
 		Ticker: base + quote + "=X", Tick: tick, FX: true, Loc: london, Venue: "外汇"}
 }
 

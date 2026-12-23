@@ -247,7 +247,7 @@ var bvbShares = []Instrument{
 	euNamed("BVB", "TRGI", "S.C.Transporturi Auto Giulesti S.A.", "S.C.Transporturi Auto Giulesti S.A.", "", ""),
 	euNamed("BVB", "TRIP", "Christian'76 Tour S.A.", "Christian'76 Tour S.A.", "", ""),
 	euNamed("BVB", "TRNG", "Transgex S.A.", "Transgex S.A.", "", ""),
-	euNamed("BVB", "TRP", "Teraplast S.A.", "Teraplast S.A.", "", ""),
+	euNamed("BVB", "TRP", "TeraPlast S.A.", "TeraPlast S.A.", "", ""),
 	euNamed("BVB", "TRSB", "Transcom Sibiu S.A.", "Transcom Sibiu S.A.", "", ""),
 	euNamed("BVB", "TRSK", "S.C. Transilana S.A.", "S.C. Transilana S.A.", "", ""),
 	euNamed("BVB", "TRVM", "S.C. Transcom S.A.", "S.C. Transcom S.A.", "", ""),
