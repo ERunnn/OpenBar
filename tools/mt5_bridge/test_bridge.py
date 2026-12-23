@@ -4,8 +4,11 @@
     python test_bridge.py
 """
 import asyncio
+import contextlib
+import os
 import re
 import sys
+import tempfile
 import time
 import types
 import unittest
@@ -87,11 +90,27 @@ FAKE = Fake()
 sys.modules["MetaTrader5"] = FAKE
 
 import mt5_bridge  # noqa: E402  (needs the fake first)
+from aiohttp import WSMsgType  # noqa: E402
 from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
 
 
 def epoch(*ymdhm):
     return int(datetime(*ymdhm, tzinfo=timezone.utc).timestamp())
+
+
+@contextlib.asynccontextmanager
+async def trading(offset):
+    """Prices ticking on a broker whose server time is offset seconds from UTC."""
+    async def tick():
+        while True:
+            FAKE.server_now = time.time() + offset
+            await asyncio.sleep(0.02)
+
+    task = asyncio.create_task(tick())
+    try:
+        yield
+    finally:
+        task.cancel()
 
 
 class BridgeTest(unittest.IsolatedAsyncioTestCase):
@@ -176,6 +195,13 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fresh["t"], epoch(2026, 7, 1, 12, 5) * 1000)
         await ws.close()
 
+    async def test_streams_end_when_the_server_time_is_corrected(self):
+        ws = await self.client.ws_connect("/ws/bars", params={"symbol": "EURUSD", "tf": "M5"})
+        await asyncio.wait_for(ws.receive_json(), 3)
+        mt5_bridge.CLOCK = mt5_bridge.Clock("fixed", 0)
+        m = await asyncio.wait_for(ws.receive(), 3)
+        self.assertEqual(m.type, WSMsgType.CLOSE)
+
     async def test_quotes_stream_sends_changes_only(self):
         ws = await self.client.ws_connect("/ws/quotes", params={"symbols": "EURUSD,XAUUSD"})
         got = {}
@@ -192,20 +218,58 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(m["p"], 1.2350)
         await ws.close()
 
-    async def test_clock_reads_the_server_offset_off_a_fresh_tick(self):
-        now = time.time()
-        FAKE.server_now = now - 40  # a broker on UTC: its tick time is the UTC time, a moment old
-        off = mt5_bridge.measure_offset()
-        self.assertEqual(off, 0)
-        self.assertEqual(mt5_bridge.pick_clock(off).mode, "fixed")
-        ny = mt5_bridge.Clock.ny_offset(now)  # a New York close broker: UTC+2 or +3
-        FAKE.server_now = now + ny - 40
-        self.assertEqual(mt5_bridge.measure_offset(), ny)
-        self.assertEqual(mt5_bridge.pick_clock(ny).mode, "ny")
+    async def test_clock_reads_the_server_offset_off_live_ticks(self):
+        ny = mt5_bridge.CLOCKS["ny"].offset(time.time())
+        for offset in (0, ny, 5.5 * 3600):
+            async with trading(offset):
+                self.assertEqual(await mt5_bridge.measure_offset(timeout=3, settle=0.2), offset)
 
     async def test_clock_says_nothing_while_markets_are_shut(self):
-        FAKE.server_now = time.time() - 2 * 86400  # the last tick is from Friday
-        self.assertIsNone(mt5_bridge.measure_offset())
+        ny = mt5_bridge.CLOCKS["ny"].offset(time.time())
+        for minutes in (10, 30, 60, 600, 2880):  # since the last tick
+            with self.subTest(minutes=minutes):
+                FAKE.server_now = time.time() + ny - minutes * 60
+                self.assertIsNone(await mt5_bridge.measure_offset(timeout=0.3, settle=0.1))
+
+    async def test_clock_is_not_fooled_by_old_ticks_loading(self):
+        FAKE.server_now = time.time() - 8 * 3600
+        task = asyncio.create_task(mt5_bridge.measure_offset(timeout=0.8, settle=0.1))
+        for _ in range(4):  # the last prices before the close, coming in as the terminal connects
+            await asyncio.sleep(0.15)
+            FAKE.server_now += 40
+        self.assertIsNone(await task)
+
+    def test_clock_picked_shows_the_offset_all_year(self):
+        summer, winter = epoch(2026, 7, 1, 12), epoch(2026, 12, 1, 12)
+        between = epoch(2026, 3, 20, 12)  # the US is on summer time, Europe not yet
+        pick = mt5_bridge.pick_clock
+        ny, eu = pick(3 * 3600, None, between), pick(2 * 3600, None, between)
+        self.assertEqual([ny.offset(t) for t in (winter, between, summer)], [7200, 10800, 10800])
+        self.assertEqual([eu.offset(t) for t in (winter, between, summer)], [7200, 7200, 10800])
+        self.assertEqual(pick(3 * 3600, eu, summer), eu)  # one that still fits is kept
+        three = pick(3 * 3600, None, winter)
+        self.assertEqual([three.offset(t) for t in (winter, summer)], [10800, 10800])
+
+    def test_day_and_week_open_at_the_servers_midnight(self):
+        ny = mt5_bridge.CLOCKS["ny"]
+        for server, utc in {
+            (2026, 7, 1): (2026, 6, 30, 21),  # 17:00 in New York
+            (2026, 12, 1): (2026, 11, 30, 22),
+            (2026, 3, 8): (2026, 3, 7, 22),  # the week the US clocks go forward
+            (2026, 3, 9): (2026, 3, 8, 21),
+            (2026, 11, 1): (2026, 10, 31, 21),  # and back
+            (2026, 11, 2): (2026, 11, 1, 22),
+        }.items():
+            self.assertEqual(ny.to_utc(epoch(*server)), epoch(*utc))
+            self.assertEqual(ny.to_server(epoch(*utc)), epoch(*server))
+
+    def test_clock_is_remembered(self):
+        with tempfile.TemporaryDirectory() as d:
+            mt5_bridge.STATE_FILE = os.path.join(d, "state.json")
+            self.assertIsNone(mt5_bridge.load_state())
+            for clock in (mt5_bridge.CLOCKS["eu"], mt5_bridge.Clock("fixed", 5.5 * 3600)):
+                mt5_bridge.save_state(clock)
+                self.assertEqual(mt5_bridge.load_state(), clock)
 
 
 if __name__ == "__main__":

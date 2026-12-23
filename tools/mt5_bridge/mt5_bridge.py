@@ -32,7 +32,6 @@ TF_NAMES = ["M1", "M2", "M3", "M4", "M5", "M6", "M10", "M12", "M15", "M20", "M30
             "H1", "H2", "H3", "H4", "H6", "H8", "H12", "D1", "W1", "MN1"]
 TF = {n: getattr(mt5, "TIMEFRAME_" + n) for n in TF_NAMES}
 MAX_PAGE = 5000
-NY = ZoneInfo("America/New_York")
 STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mt5_bridge_state.json")
 
 # One thread talks to the terminal, so its calls never overlap.
@@ -53,54 +52,80 @@ class Clock:
     """MT5 stamps bars and ticks in the broker's server time, written as if it were UTC.
 
     mode "ny":    the usual forex broker, whose day turns at 17:00 New York (UTC+2, UTC+3 in US summer)
+    mode "eu":    Eastern European time (UTC+2, UTC+3 in European summer, which starts and ends on other days)
     mode "fixed": a constant offset in seconds (a broker on UTC, or one that ignores daylight saving)
     """
+    ZONES = {"ny": (ZoneInfo("America/New_York"), 7 * 3600), "eu": (ZoneInfo("Europe/Athens"), 0)}
 
-    def __init__(self, mode="ny", fixed=0):
+    def __init__(self, mode, fixed=0):
         self.mode, self.fixed = mode, fixed
 
-    @staticmethod
-    def ny_offset(utc):
-        return datetime.fromtimestamp(utc, NY).utcoffset().total_seconds() + 7 * 3600
+    def __eq__(self, other):
+        return isinstance(other, Clock) and (self.mode, self.fixed) == (other.mode, other.fixed)
+
+    def offset(self, utc):
+        if self.mode == "fixed":
+            return self.fixed
+        zone, ahead = self.ZONES[self.mode]
+        return datetime.fromtimestamp(utc, zone).utcoffset().total_seconds() + ahead
 
     def to_utc(self, server_ts):
         if self.mode == "fixed":
             return server_ts - self.fixed
         for off in (3 * 3600, 2 * 3600):  # summer first
-            if self.ny_offset(server_ts - off) == off:
+            if self.offset(server_ts - off) == off:
                 return server_ts - off
-        return server_ts - 2 * 3600  # the hour that happens twice
+        return server_ts - 2 * 3600  # the hour the clocks skip in spring
 
     def to_server(self, utc):
-        return utc + (self.fixed if self.mode == "fixed" else self.ny_offset(utc))
+        return utc + self.offset(utc)
 
-    def describe(self):
-        return "ny-close (UTC+2/+3)" if self.mode == "ny" else "fixed UTC%+g" % (self.fixed / 3600)
-
-
-CLOCK = Clock()
-CLOCK_AUTO = True
+    def __str__(self):
+        if self.mode == "fixed":
+            return "UTC%+g" % (self.fixed / 3600)
+        return "UTC+2/+3 with %s daylight saving" % {"ny": "US", "eu": "European"}[self.mode]
 
 
-def measure_offset():
-    """The server's offset from UTC, read off the freshest tick in Market Watch; None when markets are shut."""
-    now = time.time()
-    newest = 0
-    for s in mt5.symbols_get() or ():
-        if s.visible:
-            t = mt5.symbol_info_tick(s.name)
-            if t and t.time > newest:
-                newest = t.time
-    if not newest:
-        return None
-    raw = newest - now  # a little under the real offset: the tick is a moment old
-    off = round(raw / 1800) * 1800
-    return off if -480 <= raw - off <= 120 and abs(off) <= 14 * 3600 else None
+CLOCKS = {"ny": Clock("ny"), "eu": Clock("eu")}
+CLOCK = CLOCKS["ny"]
 
 
-def pick_clock(offset):
-    if abs(offset - Clock.ny_offset(time.time())) < 1:
-        return Clock("ny")
+def newest_tick(names):
+    """The time of the last price in Market Watch, server time."""
+    ticks = (mt5.symbol_info_tick(n) for n in names)
+    return max((t.time_msc / 1000 for t in ticks if t), default=0)
+
+
+async def measure_offset(timeout=15, settle=3):
+    """The server's offset from UTC, read off prices as they come; None when none do (markets are shut).
+
+    A last price may be hours old, or be loading as the terminal connects. Live ones move on
+    as fast as this computer's clock, for at least settle seconds.
+    """
+    names = [s.name for s in await on_mt5(mt5.symbols_get) or () if s.visible]
+    end = time.time() + timeout
+    last, start = await on_mt5(newest_tick, names), None
+    while time.time() < end:
+        await asyncio.sleep(0.05)
+        tick = await on_mt5(newest_tick, names)
+        if tick <= last:
+            continue
+        last, now = tick, time.time()
+        if start and abs((tick - start[0]) - (now - start[1])) > 2:
+            start = None
+        start = start or (tick, now)
+        if now - start[1] >= settle:
+            off = round((tick - now) / 1800) * 1800
+            # Further from a half hour than that, this computer's clock is wrong.
+            return off if abs(tick - now - off) <= 300 and abs(off) <= 14 * 3600 else None
+    return None
+
+
+def pick_clock(offset, current, now):
+    """The clock that reads offset now: the current one if it still does."""
+    for c in (current, *CLOCKS.values()):
+        if c and c.offset(now) == offset:
+            return c
     return Clock("fixed", offset)
 
 
@@ -108,8 +133,8 @@ def load_state():
     try:
         with open(STATE_FILE) as f:
             d = json.load(f)
-        return Clock(d["mode"], d.get("fixed", 0))
-    except Exception:
+        return Clock(d["mode"], d["fixed"])
+    except (OSError, ValueError, KeyError):
         return None
 
 
@@ -122,17 +147,23 @@ def save_state(c):
 
 
 async def refresh_clock():
-    """Re-reads the server offset while markets are open; keeps the last good one while they are shut."""
+    """Reads the server's offset while markets are open; False, keeping the clock there is, while they are shut."""
     global CLOCK
-    while CLOCK_AUTO:
-        off = await on_mt5(measure_offset)
-        if off is not None:
-            c = pick_clock(off)
-            if (c.mode, c.fixed) != (CLOCK.mode, CLOCK.fixed):
-                print("server time: %s" % c.describe())
-            CLOCK = c
-            save_state(c)
+    off = await measure_offset()
+    if off is None:
+        return False
+    c = pick_clock(off, CLOCK, time.time())
+    if c != CLOCK:
+        CLOCK = c
+        print("server time: %s" % c)
+    save_state(c)
+    return True
+
+
+async def keep_clock():
+    while True:
         await asyncio.sleep(300)
+        await refresh_clock()
 
 
 def last_error():
@@ -248,8 +279,8 @@ async def ws_bars(request):
         if tf not in TF:
             raise BridgeError("unknown timeframe %s" % tf, 400)
         await on_mt5(ensure_symbol, name)
-        last_t, last_key = None, None
-        while not ws.closed:
+        last_t, last_key, clock = None, None, CLOCK
+        while not ws.closed and CLOCK is clock:  # ends for OpenBar to ask for the bars again
             rows = await on_mt5(mt5.copy_rates_from_pos, name, TF[tf], 0, 2)
             if rows is not None and len(rows):
                 cur = rows[-1]
@@ -337,27 +368,23 @@ def make_app():
     return app
 
 
-def parse_tz(text):
-    global CLOCK, CLOCK_AUTO
-    if text == "auto":
-        CLOCK_AUTO = True
-        return load_state() or Clock("ny")
-    CLOCK_AUTO = False
-    if text == "ny":
-        return Clock("ny")
-    return Clock("fixed", int(float(text) * 3600))
-
-
-async def run(args):
-    global CLOCK
-    app = make_app()
-    runner = web.AppRunner(app)
+async def run(port, auto):
+    if auto:
+        print("reading the broker's server time off live prices...")
+        if not await refresh_clock():
+            print("no live prices (markets are shut?): taking the server time as %s; --server-tz sets another" % CLOCK)
+        clock_task = asyncio.create_task(keep_clock())  # noqa: F841  (asyncio keeps no reference to it)
+    runner = web.AppRunner(make_app())
     await runner.setup()
-    await web.TCPSite(runner, "127.0.0.1", args.port).start()
-    print("OpenBar MT5 bridge on http://127.0.0.1:%d  (server time: %s)" % (args.port, CLOCK.describe()))
-    if CLOCK_AUTO:
-        asyncio.create_task(refresh_clock())
+    await web.TCPSite(runner, "127.0.0.1", port).start()
+    print("OpenBar MT5 bridge on http://127.0.0.1:%d  (server time: %s)" % (port, CLOCK))
     await asyncio.Event().wait()
+
+
+def server_tz(text):
+    if text == "auto":
+        return None
+    return CLOCKS.get(text) or Clock("fixed", float(text) * 3600)
 
 
 def main():
@@ -365,14 +392,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--terminal", help="path to terminal64.exe, for a portable or second terminal")
-    p.add_argument("--server-tz", default="auto",
-                   help='how to read the broker\'s server time: "auto", "ny" (UTC+2/+3 with US daylight saving), or hours from UTC like "3" or "0"')
+    p.add_argument("--server-tz", default="auto", type=server_tz,
+                   help='the broker\'s server time: "auto", "ny" (UTC+2/+3 with US daylight saving), '
+                        '"eu" (UTC+2/+3 with European daylight saving), or hours from UTC like "3" or "0"')
     args = p.parse_args()
     if not (mt5.initialize(args.terminal) if args.terminal else mt5.initialize()):
         sys.exit("cannot start MT5: %s\nOpen the terminal, log in to an account, then try again." % last_error())
-    CLOCK = parse_tz(args.server_tz)
+    CLOCK = args.server_tz or load_state() or CLOCK
     try:
-        asyncio.run(run(args))
+        asyncio.run(run(args.port, auto=args.server_tz is None))
     except KeyboardInterrupt:
         pass
     finally:
