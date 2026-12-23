@@ -149,6 +149,10 @@ type settings struct {
 	// AI / agent control and snapshots: see agent_api.go. Strictly opt-in.
 	LocalAPI     bool `json:",omitempty"`
 	LocalAPIPort int  `json:",omitempty"`
+	// LocalAPIKey is what an MCP client shows to use the script tools, and
+	// AIScripts lets those save: see mcp_scripts.go.
+	LocalAPIKey string `json:",omitempty"`
+	AIScripts   bool   `json:",omitempty"`
 	// SyncDir is the folder, as one iCloud Drive, OneDrive or Dropbox
 	// syncs, through which this machine shares its setup with others;
 	// SyncAt the stamp of the bundle there it last wrote or took: see

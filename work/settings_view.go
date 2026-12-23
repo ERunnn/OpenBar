@@ -70,7 +70,7 @@ func (a *application) openSettings() {
 	a.beforeTq = [2]string{a.set.TqUser, a.set.TqPass}
 	a.twelveBefore, a.twelveCheck = a.set.TwelveData, twelveCheck{}
 	a.ashareBefore = a.set.AShareSource
-	a.beforeAPI, a.beforeAPIPort = a.set.LocalAPI, a.set.LocalAPIPort
+	a.beforeAPI, a.beforeAPIPort, a.aiScriptsBefore = a.set.LocalAPI, a.set.LocalAPIPort, a.set.AIScripts
 	a.apiPortInput = strconv.Itoa(localAPIPort(a.set.LocalAPIPort))
 	a.klineCacheInput = strconv.Itoa(normalizedKlineCacheMB(a.set.KlineCacheMB))
 	c := a.set.OrderConfirm
@@ -148,7 +148,7 @@ func (a *application) closeSettings(keep bool) {
 		a.set.TqUser, a.set.TqPass = a.beforeTq[0], a.beforeTq[1]
 		a.set.TwelveData = a.twelveBefore
 		a.set.AShareSource = a.ashareBefore
-		a.set.LocalAPI, a.set.LocalAPIPort = a.beforeAPI, a.beforeAPIPort
+		a.set.LocalAPI, a.set.LocalAPIPort, a.set.AIScripts = a.beforeAPI, a.beforeAPIPort, a.aiScriptsBefore
 		a.apiPortInput = strconv.Itoa(localAPIPort(a.set.LocalAPIPort))
 		a.set.AutoTrade.SignalHook, a.set.AutoTrade.SignalWebhook, a.set.AutoTrade.SignalMessage = a.signalHookBefore, a.signalWebhookBefore, a.signalMessageBefore
 		if a.lang.chosen() != a.langBefore {
@@ -695,16 +695,21 @@ func (a *application) apiPage(t *ui.Theme, k palette) {
 		}
 	})
 	section(t, "MCP")
-	sectionNote(t, "Claude Code 等 MCP 客户端可把 OpenBar 当工具用：读图表状态、K 线、足迹、GEX、永续的持仓量与资金费率、爆仓和爆仓价位估算。先启用上面的本地 API，再在终端运行：")
-	cmd := "claude mcp add --transport http openbar http://127.0.0.1:" + strconv.Itoa(localAPIPort(a.set.LocalAPIPort)) + "/mcp"
+	sectionNote(t, "Claude Code 等 MCP 客户端可把 OpenBar 当工具用：读图表状态、K 线、足迹、GEX、永续的持仓量与资金费率、爆仓和爆仓价位估算，也能读你的 Pine 脚本、检查能不能编译。先启用上面的本地 API，再点「复制」，到终端粘贴运行：")
+	cmd := func(key string) string {
+		return "claude mcp add --transport http openbar http://127.0.0.1:" + strconv.Itoa(localAPIPort(a.set.LocalAPIPort)) + "/mcp --header \"Authorization: Bearer " + key + "\""
+	}
 	ui.Row().Style(s.Width(s.Fill), s.MaxWidth(noteW), s.Padding(8, 12), s.Gap(10), s.Align(s.Center), s.Radius(6), s.Background(k.field)).Children(func() {
-		ui.Text(cmd).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(t.Text), s.Grow(1), s.MinWidth(0))
+		ui.Text(cmd("••••••")).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(t.Text), s.Grow(1), s.MinWidth(0))
 		ui.Button(lang.T("复制")).Key("mcp-copy").OnClick(func() {
-			c.WriteClipboard(cmd)
+			a.ensureLocalAPIKey()
+			c.WriteClipboard(cmd(a.set.LocalAPIKey))
 			a.notify(lang.T("已复制"), "")
 		})
 	})
 	ui.Text(lang.F("工具：%s", mcpToolNames())).Style(s.FontSize(12), s.TextColor(t.TextMuted), s.MaxWidth(noteW), s.Padding(6, 0, 0, 0))
+	a.checkRow(&a.set.AIScripts, "允许 AI 修改脚本", nil)
+	sectionNote(t, "允许后，AI 可以新建和改写你的 Pine 脚本。改写前的版本留在脚本文件夹的 backup 里；编译不过的不会保存；正在自动交易或往 Webhook 发信号的脚本不能改。以前添加过 OpenBar 的，要先删掉再用上面的命令重新添加。")
 }
 
 // syncPage carries the setup to other machines: in a file exported and

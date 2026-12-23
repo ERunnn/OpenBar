@@ -1171,6 +1171,7 @@ var en = map[string]string{
 	"这里应该是 %s，不是 %s":                               "Expected %s here, not %s",
 	"这一行多出了 %s":                                    "This line has an extra %s",
 	"OpenBar 不支持 import 别的库":                       "OpenBar does not support importing libraries",
+	"这一行太长了，最多 %d 个词":                              "This line is too long: %d words at most",
 	"OpenBar 不支持 export（库）":                        "OpenBar does not support export (libraries)",
 	"声明变量要写成 名字 = 值":                               "Declare a variable as name = value",
 	"= 的左边只能是变量名":                                  "Only a variable's name goes left of =",
