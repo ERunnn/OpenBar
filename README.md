@@ -68,6 +68,7 @@ OpenBar combines **11 global asset classes** in one instant symbol search (<kbd>
 | **Japan Stocks & Nikkei 225** | `TSE:7203`, `TSE:130A`, `TVC:NI225` | Yahoo Finance + Eastmoney search | Tokyo Stock Exchange 20-min delayed, Nikkei 225 30-min delayed; found by Chinese name (`丰田`) or code (`7203`) |
 | **European Stocks & UCITS ETFs** | `EURONEXT:MC`, `XAMS:ASML`, `XETR:SAP`, `XETR:VWCE`, `LSE:CSPX`, `SIX:NESN`, `MIL:RACE`, `BME:SAN` | Yahoo Finance | Euronext (Paris `EURONEXT:` ↔ `.PA`, Amsterdam `XAMS:` ↔ `.AS`, Brussels `XBRU:` ↔ `.BR`, Lisbon `XLIS:` ↔ `.LS`), Xetra `XETR:` ↔ `.DE`, LSE `LSE:` ↔ `.L`, SIX `SIX:` ↔ `.SW`, Borsa Italiana `MIL:` ↔ `.MI`, BME `BME:` ↔ `.MC`; 15-min delayed, each on its own clock (9:00–17:30, London and Lisbon 8:00–16:30) with its currency (EUR, GBX/GBP/USD, CHF) in the legend; find them by name (`nestle`, `vwce`) or by Yahoo ticker (`SAP.DE`, `CSPX.L`) |
 | **Exness CFDs** | `EXNESS:XAUUSD`, `EXNESS:EURUSD`, `EXNESS:BTCUSD` | Your Exness account through the Exness Trader API 1.0.2 | Candles from 1 second (`S1`/`S5`/`S15`) up; live bid ticks over a signed WebSocket; set up the account in the Exchange API dialog |
+| **MetaTrader 5** | `MT5:EURUSD`, `MT5:US30.cash`, `MT5:#AAPL` | Your broker, through the MT5 terminal on the same Windows PC | Every symbol the broker has, with MT5's own candles and live bid; [needs a small bridge program](#metatrader-5) |
 
 <details>
 <summary>Expand data source notes, proxy handling, and local storage paths</summary>
@@ -184,6 +185,17 @@ Download `v0.20.4` from [GitHub Releases](https://github.com/margbug01/OpenBar/r
 - **Windows 10 / 11 (x64)**: Download `OpenBar-v0.20.4-windows-x64.zip`, extract to a user-writable folder (avoid `Program Files` so in-app updates can replace the binary), and launch `OpenBar.exe`.
 - **Linux (x64, GTK 4.14+)**: Install `OpenBar-v0.20.4-linux-amd64.deb` (Debian 13+, Ubuntu 24.04+) or `OpenBar-v0.20.4-linux-amd64.rpm` (Fedora, openSUSE), which pull in GTK and add the `openbar` command; on Arch Linux, download `PKGBUILD` and run `makepkg -si`; or install for your user in `~/.local`, where in-app updates work, with `curl -fsSL https://github.com/margbug01/OpenBar/releases/latest/download/install.sh | sh`. Packages from deb, rpm or the PKGBUILD update with the next package, not in the app.
 - **Language & self-updates**: Follows OS locale automatically (English or Simplified Chinese; switchable under **Settings › Canvas › Language**). Checks GitHub on startup and every 12 hours, applying Ed25519-verified binary delta patches via **Settings › About**.
+
+### MetaTrader 5
+
+OpenBar reads your broker's markets from the MT5 terminal on the same Windows PC, through a small read-only Python program, [`mt5_bridge.py`](tools/mt5_bridge). It listens on `127.0.0.1` only, refuses web pages, and never trades.
+
+1. Open MT5, log in (a demo account works) and keep it open.
+2. Install [Python 3.12](https://www.python.org/downloads/) (64-bit), then run `pip install MetaTrader5 aiohttp tzdata`.
+3. Download [`mt5_bridge.py`](https://raw.githubusercontent.com/margbug01/OpenBar/main/tools/mt5_bridge/mt5_bridge.py) and run `python mt5_bridge.py`. Keep its window open.
+4. In OpenBar, press `Ctrl+K`, set **Exchange** to **MT5**, and pick a market.
+
+If candles are hours off from MT5's, set the broker's server time with `--server-tz`; see the [bridge's guide](tools/mt5_bridge/README.md).
 
 ### Build from Source
 
