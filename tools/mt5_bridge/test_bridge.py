@@ -4,6 +4,7 @@
     python test_bridge.py
 """
 import asyncio
+import re
 import sys
 import time
 import types
@@ -41,9 +42,6 @@ class Fake(types.ModuleType):
 
     def terminal_info(self):
         return types.SimpleNamespace(company="Fake Broker")
-
-    def account_info(self):
-        return types.SimpleNamespace(server="Fake-Server")
 
     def _info(self, name):
         return types.SimpleNamespace(name=name, description=name + " desc", path="Forex\\" + name, digits=5,
@@ -141,9 +139,25 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status, 200)
         self.assertTrue(FAKE.watch["XAUUSD"])
 
-    async def test_browser_requests_are_refused(self):
-        r = await self.client.get("/symbols", headers={"Origin": "https://evil.example"})
-        self.assertEqual(r.status, 403)
+    async def test_web_pages_are_refused(self):
+        for name, headers in {
+            "another site's request": {"Origin": "https://evil.example"},
+            "another site's image or script": {"Sec-Fetch-Site": "cross-site"},
+            "a site whose name was pointed at this computer": {"Host": "evil.example:8765"},
+        }.items():
+            with self.subTest(name):
+                r = await self.client.get("/candles", params={"symbol": "XAUUSD", "tf": "M5"}, headers=headers)
+                self.assertEqual(r.status, 403)
+                self.assertFalse(FAKE.watch["XAUUSD"])  # nor does it change the terminal's Market Watch
+        r = await self.client.get("/symbols", headers={"Host": "localhost:8765"})
+        self.assertEqual(r.status, 200)
+
+    def test_only_reads(self):
+        with open(mt5_bridge.__file__, encoding="utf-8") as f:
+            used = set(re.findall(r"\bmt5\.(\w+)", f.read()))
+        self.assertLessEqual(used, {
+            "initialize", "shutdown", "last_error", "terminal_info", "symbols_get", "symbol_info", "symbol_info_tick",
+            "symbol_select", "copy_rates_from", "copy_rates_from_pos"})
 
     async def test_bars_stream_forming_then_closed(self):
         ws = await self.client.ws_connect("/ws/bars", params={"symbol": "EURUSD", "tf": "M5"})

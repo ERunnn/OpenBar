@@ -9,7 +9,6 @@ Read-only: it never places, changes or closes an order.
     python mt5_bridge.py --terminal "C:\\Program Files\\MetaTrader 5\\terminal64.exe"
 
 Endpoints (JSON; times are Unix milliseconds in UTC):
-    GET /health                              terminal, server time offset
     GET /symbols                             every symbol the server has
     GET /symbol?name=EURUSD                  one symbol
     GET /candles?symbol=&tf=M5&to=&count=    bars opening at or before `to` (newest when omitted)
@@ -149,7 +148,6 @@ def info_json(i):
         "digits": i.digits,
         "tick_size": i.trade_tick_size or i.point,
         "quote": i.currency_profit,
-        "visible": bool(i.visible),
     }
 
 
@@ -178,29 +176,23 @@ def fetch_rates(name, tf, to_ms, count):
 
 # --- HTTP ---------------------------------------------------------------
 
+def from_web_page(request):
+    """Whether a browser sent this for a page: a request of its own (Origin), an image or a
+    script (Sec-Fetch-Site), or one to a name the page's owner pointed at this computer (Host)."""
+    return ("Origin" in request.headers or request.headers.get("Sec-Fetch-Site", "none") != "none"
+            or request.host.partition(":")[0].lower() not in ("127.0.0.1", "localhost"))
+
+
 @web.middleware
 async def guard(request, handler):
-    # A web page in a browser must not read the terminal's data through localhost.
-    if "Origin" in request.headers:
-        return web.json_response({"error": "browser requests are refused"}, status=403)
+    if from_web_page(request):
+        return web.json_response({"error": "web pages may not read this"}, status=403)
     try:
         return await handler(request)
     except BridgeError as e:
         return web.json_response({"error": str(e)}, status=e.status)
     except (KeyError, ValueError) as e:
         return web.json_response({"error": "bad request: %s" % e}, status=400)
-
-
-async def health(request):
-    term = await on_mt5(mt5.terminal_info)
-    acc = await on_mt5(mt5.account_info)
-    return web.json_response({
-        "ok": term is not None,
-        "company": getattr(term, "company", ""),
-        "server": getattr(acc, "server", ""),
-        "server_time": CLOCK.describe(),
-        "offset": CLOCK.fixed if CLOCK.mode == "fixed" else Clock.ny_offset(time.time()),
-    })
 
 
 async def symbols(request):
@@ -339,8 +331,8 @@ async def ws_quotes(request):
 def make_app():
     app = web.Application(middlewares=[guard])
     app.add_routes([
-        web.get("/health", health), web.get("/symbols", symbols), web.get("/symbol", symbol),
-        web.get("/candles", candles), web.get("/ws/bars", ws_bars), web.get("/ws/quotes", ws_quotes),
+        web.get("/symbols", symbols), web.get("/symbol", symbol), web.get("/candles", candles),
+        web.get("/ws/bars", ws_bars), web.get("/ws/quotes", ws_quotes),
     ])
     return app
 
@@ -361,8 +353,8 @@ async def run(args):
     app = make_app()
     runner = web.AppRunner(app)
     await runner.setup()
-    await web.TCPSite(runner, args.host, args.port).start()
-    print("OpenBar MT5 bridge on http://%s:%d  (server time: %s)" % (args.host, args.port, CLOCK.describe()))
+    await web.TCPSite(runner, "127.0.0.1", args.port).start()
+    print("OpenBar MT5 bridge on http://127.0.0.1:%d  (server time: %s)" % (args.port, CLOCK.describe()))
     if CLOCK_AUTO:
         asyncio.create_task(refresh_clock())
     await asyncio.Event().wait()
@@ -371,14 +363,11 @@ async def run(args):
 def main():
     global CLOCK
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--host", default="127.0.0.1", help="address to listen on (keep it on this computer)")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--terminal", help="path to terminal64.exe, for a portable or second terminal")
     p.add_argument("--server-tz", default="auto",
                    help='how to read the broker\'s server time: "auto", "ny" (UTC+2/+3 with US daylight saving), or hours from UTC like "3" or "0"')
     args = p.parse_args()
-    if args.host not in ("127.0.0.1", "localhost", "::1"):
-        print("warning: %s is not this computer only; anyone who can reach it can read your terminal's quotes" % args.host)
     if not (mt5.initialize(args.terminal) if args.terminal else mt5.initialize()):
         sys.exit("cannot start MT5: %s\nOpen the terminal, log in to an account, then try again." % last_error())
     CLOCK = parse_tz(args.server_tz)
