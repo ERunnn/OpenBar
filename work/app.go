@@ -273,6 +273,7 @@ type application struct {
 	twelveCheck      twelveCheck
 	beforeAPI        bool
 	beforeAPIPort    int
+	aiScriptsBefore  bool
 	apiPortInput     string
 	klineCacheInput  string
 	keysBefore       keyBinds
@@ -693,6 +694,7 @@ func (a *application) current() settings {
 	if a.editing {
 		s.Chart = a.before
 		s.AShareSource = a.ashareBefore
+		s.AIScripts = a.aiScriptsBefore
 	}
 	if a.indEditing {
 		s.Charts = slices.Clone(s.Charts)
