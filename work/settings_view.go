@@ -388,7 +388,7 @@ func (a *application) candlesPage(t *ui.Theme, k palette) {
 			ui.Text(lang.T("0 为自动 (ATR)")).Style(s.FontSize(12), s.TextColor(t.TextMuted), s.Grow(1), s.MinWidth(0))
 		})
 		a.checkRow(&st.RenkoWicks, "显示影线", func() {
-			ui.Text(lang.T("最高价和最低价会含影线，指标和策略回测的止损止盈跟着变")).Style(s.FontSize(12), s.TextColor(t.TextMuted), s.Grow(1), s.MinWidth(0))
+			ui.Text(lang.T("最高价和最低价会含影线，指标、策略回测和正在跑的自动交易都跟着变")).Style(s.FontSize(12), s.TextColor(t.TextMuted), s.Grow(1), s.MinWidth(0))
 		})
 	})
 	section(t, "颜色")

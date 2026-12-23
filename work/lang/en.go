@@ -1047,7 +1047,7 @@ var en = map[string]string{
 	"默认（跟交易对）":        "Default (the market's)",
 
 	"显示影线": "Show wicks",
-	"最高价和最低价会含影线，指标和策略回测的止损止盈跟着变": "Highs and lows then include the wicks, which changes indicators and a backtest's stops and targets",
+	"最高价和最低价会含影线，指标、策略回测和正在跑的自动交易都跟着变": "Highs and lows then include the wicks, which changes indicators, backtests and automatic trading that is running",
 
 	// About and updates.
 	"检查更新失败：%s":            "Checking for updates failed: %s",
