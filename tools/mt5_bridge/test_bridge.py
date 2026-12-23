@@ -33,6 +33,7 @@ class Fake(types.ModuleType):
         self.bid = 1.1
         self.watch = {"EURUSD": True, "XAUUSD": False}
         self.rate_calls = []
+        self.running = True
 
     def initialize(self, *a, **k):
         return True
@@ -44,7 +45,7 @@ class Fake(types.ModuleType):
         return (1, "fake")
 
     def terminal_info(self):
-        return types.SimpleNamespace(company="Fake Broker")
+        return types.SimpleNamespace(company="Fake Broker") if self.running else None
 
     def _info(self, name):
         return types.SimpleNamespace(name=name, description=name + " desc", path="Forex\\" + name, digits=5,
@@ -119,6 +120,7 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         FAKE.server_now = epoch(2026, 7, 1, 15, 3)  # 12:03 UTC; the broker is on UTC+3 in US summer
         FAKE.bid = 1.2345
         FAKE.watch = {"EURUSD": True, "XAUUSD": False}
+        FAKE.running = True
         self.client = TestClient(TestServer(mt5_bridge.make_app()))
         await self.client.start_server()
 
@@ -195,12 +197,26 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fresh["t"], epoch(2026, 7, 1, 12, 5) * 1000)
         await ws.close()
 
+    async def test_bars_stream_ends_when_it_missed_bars(self):
+        ws = await self.client.ws_connect("/ws/bars", params={"symbol": "EURUSD", "tf": "M5"})
+        await asyncio.wait_for(ws.receive_json(), 3)
+        FAKE.server_now += 25 * 60  # the computer slept: OpenBar connects again and asks for the bars between
+        m = await asyncio.wait_for(ws.receive(), 3)
+        self.assertEqual(m.type, WSMsgType.CLOSE)
+
     async def test_streams_end_when_the_server_time_is_corrected(self):
         ws = await self.client.ws_connect("/ws/bars", params={"symbol": "EURUSD", "tf": "M5"})
         await asyncio.wait_for(ws.receive_json(), 3)
         mt5_bridge.CLOCK = mt5_bridge.Clock("fixed", 0)
         m = await asyncio.wait_for(ws.receive(), 3)
         self.assertEqual(m.type, WSMsgType.CLOSE)
+
+    async def test_notices_the_terminal_closing(self):
+        gone = asyncio.create_task(mt5_bridge.terminal_closed(every=0.01))
+        await asyncio.sleep(0.1)
+        self.assertFalse(gone.done())
+        FAKE.running = False
+        await asyncio.wait_for(gone, 3)
 
     async def test_quotes_stream_sends_changes_only(self):
         ws = await self.client.ws_connect("/ws/quotes", params={"symbols": "EURUSD,XAUUSD"})

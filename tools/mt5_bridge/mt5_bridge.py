@@ -287,8 +287,9 @@ async def ws_bars(request):
                 t = int(cur["time"])
                 if last_t is not None and t != last_t:  # a new bar opened: the old one is final
                     prev = [r for r in rows if int(r["time"]) == last_t]
-                    if prev:
-                        await ws.send_json({**bar_json(prev[0]), "closed": True, "at": int(time.time() * 1000)})
+                    if not prev:  # more than a bar went by, the computer asleep
+                        break
+                    await ws.send_json({**bar_json(prev[0]), "closed": True, "at": int(time.time() * 1000)})
                     last_key = None
                 if bar_key(cur) != last_key:
                     await ws.send_json({**bar_json(cur), "closed": False, "at": int(time.time() * 1000)})
@@ -368,6 +369,14 @@ def make_app():
     return app
 
 
+async def terminal_closed(every=5):
+    """Waits until the terminal no longer answers, three times in a row: it may be slow once."""
+    misses = 0
+    while misses < 3:
+        await asyncio.sleep(every)
+        misses = 0 if await on_mt5(mt5.terminal_info) else misses + 1
+
+
 async def run(port, auto):
     if auto:
         print("reading the broker's server time off live prices...")
@@ -378,7 +387,8 @@ async def run(port, auto):
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", port).start()
     print("OpenBar MT5 bridge on http://127.0.0.1:%d  (server time: %s)" % (port, CLOCK))
-    await asyncio.Event().wait()
+    await terminal_closed()
+    sys.exit("The MT5 terminal closed. Open it, log in, then start the bridge again.")
 
 
 def server_tz(text):
