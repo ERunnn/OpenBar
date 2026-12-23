@@ -3,6 +3,7 @@ package market
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -41,7 +42,8 @@ func fakeBridge(t *testing.T, asked *[]string) MT5 {
 		w.Write([]byte(`{"symbols":[
 			{"name":"EURUSD.a","description":"Euro vs US Dollar","path":"Forex\\Majors\\EURUSD.a","digits":5,"tick_size":0.00001,"quote":"USD"},
 			{"name":"US30","description":"Dow Jones","path":"Indices\\US30","digits":1,"tick_size":0},
-			{"name":"bad name","description":"x"}]}`))
+			{"name":"Volatility 75 Index","description":"","path":"Synthetics\\Volatility 75 Index","digits":2,"tick_size":0.01},
+			{"name":"","description":"x"}]}`))
 	})
 	mux.HandleFunc("/symbol", func(w http.ResponseWriter, r *http.Request) {
 		note(r)
@@ -97,13 +99,13 @@ func TestMT5Names(t *testing.T) {
 	if MT5Name("#AAPL") != "MT5:#AAPL" {
 		t.Fatalf("MT5Name = %q", MT5Name("#AAPL"))
 	}
-	for _, bad := range []string{"EURUSD", "MT5:", "MT5:EUR USD"} {
+	for _, bad := range []string{"EURUSD", "MT5:"} {
 		if _, err := mt5Code(bad); err == nil {
 			t.Errorf("mt5Code(%q) did not fail", bad)
 		}
 	}
-	if code, err := mt5Code("MT5:US30.cash"); err != nil || code != "US30.cash" {
-		t.Errorf("mt5Code = %q, %v", code, err)
+	if IsPerp("MT5:EURUSD.P") {
+		t.Error("a broker's own .P is not a perpetual")
 	}
 }
 
@@ -220,7 +222,7 @@ func TestMT5ListAndSymbols(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 2 { // "bad name" has a space: it cannot be a market's name
+	if len(list) != 3 || list[2].ID != "MT5:Volatility 75 Index" { // Deriv's names have spaces
 		t.Fatalf("list = %+v", list)
 	}
 	eur, us30 := list[0], list[1]
@@ -233,5 +235,73 @@ func TestMT5ListAndSymbols(t *testing.T) {
 	syms, err := m.Symbols(context.Background(), "MT5:EURUSD.a")
 	if err != nil || len(syms) != 1 || syms[0].Name != "MT5:EURUSD.a" || syms[0].Base != "EURUSD.a" || syms[0].Quote != "USD" || syms[0].Tick != 0.00001 {
 		t.Fatalf("syms = %+v, %v", syms, err)
+	}
+}
+
+// serveMT5 answers every request for candles with these opens, UTC.
+func serveMT5(t *testing.T, opens ...string) (m MT5, at func(string) int64) {
+	t.Helper()
+	at = func(s string) int64 {
+		x, err := time.Parse("2006-01-02 15:04", s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return x.UnixMilli()
+	}
+	var bars []string
+	for i, s := range opens {
+		bars = append(bars, fmt.Sprintf(`{"t":%d,"o":%d,"h":99,"l":1,"c":1,"v":1}`, at(s), i+1))
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"candles":[%s]}`, strings.Join(bars, ","))
+	}))
+	t.Cleanup(srv.Close)
+	return MT5{Base: srv.URL}, at
+}
+
+// A broker's day turns at 21:00 or 22:00 UTC the evening before, so its
+// January opens in December and its week, stamped on Sunday, on Saturday.
+func TestMT5LongBarsGoByTheBrokersDays(t *testing.T) {
+	for _, tc := range []struct {
+		interval string
+		opens    []string
+		want     map[string]float64 // each bar's open and how many it is made of
+	}{
+		{"3M", []string{"2025-12-31 22:00", "2026-01-31 22:00", "2026-02-28 22:00", "2026-03-31 21:00", "2026-04-30 21:00", "2026-05-31 21:00"},
+			map[string]float64{"2025-12-31 22:00": 3, "2026-03-31 21:00": 3}},
+		// The weeks of Monday 29 December and 5 January are a pair, as every other feed's are.
+		{"2w", []string{"2025-12-27 22:00", "2026-01-03 22:00", "2026-01-10 22:00", "2026-01-17 22:00"},
+			map[string]float64{"2025-12-27 22:00": 2, "2026-01-10 22:00": 2}},
+		{"2d", []string{"2026-01-04 22:00", "2026-01-05 22:00", "2026-01-06 22:00", "2026-01-07 22:00"},
+			map[string]float64{"2026-01-04 22:00": 2, "2026-01-06 22:00": 2}},
+	} {
+		m, at := serveMT5(t, tc.opens...)
+		bars, err := m.Klines(context.Background(), "MT5:EURUSD", tc.interval, 0, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[int64]float64{}
+		for _, b := range bars {
+			got[b.T] = b.V
+		}
+		for open, n := range tc.want {
+			if got[at(open)] != n || len(got) != len(tc.want) {
+				t.Errorf("%s: bars %+v, want %v", tc.interval, bars, tc.want)
+				break
+			}
+		}
+	}
+}
+
+// Hours the terminal lacks are made of its 1-hour bars: its longer ones open
+// by the broker's day, across the edges of ours.
+func TestMT5HoursAreMadeOfHours(t *testing.T) {
+	var asked []string
+	m := fakeBridge(t, &asked)
+	if _, err := m.Klines(context.Background(), "MT5:EURUSD.a", "9h", 0, 1); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(asked[0], "tf=H1") {
+		t.Fatalf("9h asked %v, want 1-hour bars", asked)
 	}
 }

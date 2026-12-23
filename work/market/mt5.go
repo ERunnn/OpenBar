@@ -46,7 +46,7 @@ func MT5Name(code string) string { return mt5Prefix + code }
 
 func mt5Code(id string) (string, error) {
 	code, ok := strings.CutPrefix(id, mt5Prefix)
-	if !ok || strings.TrimSpace(code) == "" || strings.ContainsAny(code, " \t\r\n") {
+	if !ok || code == "" {
 		return "", fmt.Errorf("mt5: %q is not an MT5 market", id)
 	}
 	return code, nil
@@ -61,7 +61,7 @@ var (
 
 func (m MT5) base() string { return strings.TrimRight(cmp.Or(m.Base, MT5DefaultBase), "/") }
 
-func (m MT5) offline(err error) error {
+func (m MT5) offline() error {
 	return errors.New(lang.F("连不上 MT5 桥接程序（%s）：请先运行 tools/mt5_bridge/mt5_bridge.py，并保持 MT5 终端已登录", m.base()))
 }
 
@@ -78,7 +78,7 @@ func (m MT5) call(ctx context.Context, path string, q url.Values) ([]byte, error
 		if errors.As(err, &se) || ctx.Err() != nil {
 			return nil, mt5Answer(err)
 		}
-		return nil, m.offline(err)
+		return nil, m.offline()
 	}
 	return body, nil
 }
@@ -108,13 +108,34 @@ var mt5Frames = map[string]string{
 	"1d": "D1", "1w": "W1", "1M": "MN1",
 }
 
-var mt5Lengths = []string{"1m", "2m", "3m", "4m", "5m", "6m", "10m", "12m", "15m", "20m", "30m", "1h", "2h", "3h", "4h", "6h", "8h", "12h", "1d", "1w", "1M"}
+// mt5Bases are the timeframes the other sizes are made of. Hours are made of
+// single ones: the terminal's 2 hours and up open by the broker's day, which
+// is not UTC's.
+var mt5Bases = []string{"1m", "2m", "3m", "4m", "5m", "6m", "10m", "12m", "15m", "20m", "30m", "1h", "1d", "1w", "1M"}
+
+// mt5Grouping is how bars of interval are made, false for one the terminal
+// has. A broker's day opens at its own midnight, hours from UTC's, and its
+// week on a Sunday: half a day on, a day and a half for a week, each is on
+// the date it is of.
+func mt5Grouping(interval string) (grouping, bool, error) {
+	if mt5Frames[interval] != "" {
+		return grouping{}, false, nil
+	}
+	g, _, err := groupingOf(interval, mt5Bases, time.UTC)
+	switch g.iv.Unit {
+	case 'd', 'M':
+		g.shift = 12 * 3_600_000
+	case 'w':
+		g.shift = 36 * 3_600_000
+	}
+	return g, true, err
+}
 
 // Klines returns up to limit bars opening at or before end (the newest when
 // end is 0), oldest first, made of the terminal's own timeframes where it
 // has none of interval.
 func (m MT5) Klines(ctx context.Context, symbol, interval string, end int64, limit int) ([]Bar, error) {
-	if g, ok, err := groupingOf(interval, mt5Lengths, time.UTC); err != nil || ok {
+	if g, ok, err := mt5Grouping(interval); err != nil || ok {
 		if err != nil {
 			return nil, err
 		}
@@ -192,7 +213,7 @@ func (m MT5) socket(ctx context.Context, path string, q url.Values) (*websocket.
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, m.offline(err)
+		return nil, m.offline()
 	}
 	conn.SetReadLimit(1 << 20)
 	return conn, nil
@@ -202,7 +223,7 @@ func (m MT5) socket(ctx context.Context, path string, q url.Values) (*websocket.
 // and the one it just closed, so bars, volumes and time grid are the
 // terminal's, not made again from ticks.
 func (m MT5) Stream(ctx context.Context, symbol, interval string, fn func(bar Bar, closed bool, at int64)) error {
-	if g, ok, err := groupingOf(interval, mt5Lengths, time.UTC); err != nil || ok {
+	if g, ok, err := mt5Grouping(interval); err != nil || ok {
 		if err != nil {
 			return err
 		}
@@ -341,7 +362,7 @@ func MT5List(ctx context.Context, m MT5) ([]Instrument, error) {
 	}
 	out := make([]Instrument, 0, len(got.Symbols))
 	for _, s := range got.Symbols {
-		if s.Name == "" || strings.ContainsAny(s.Name, " \t\r\n") {
+		if s.Name == "" {
 			continue
 		}
 		out = append(out, Instrument{ID: MT5Name(s.Name), Code: s.Name, Name: s.Description, Alias: strings.ReplaceAll(s.Path, `\`, " "), Venue: "MT5", Tick: s.tick()})
