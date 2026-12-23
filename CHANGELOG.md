@@ -12,6 +12,8 @@
 - 设置图标换成六边形螺母（#187，感谢 @zhegeshijiehuiyouai）
 - 修复：向右或向左延长的线，起点离屏幕很远时会在半路断掉；Pine 的 `extend.right`、手动画的趋势线、射线和通道都有这个问题，有的还点不中（#186，感谢 @rowan-google 反馈）
 - 修复：Yahoo 连不上、改用备用数据时，美股、日股、韩股、日经和 VIX 的 K 线可能每根出现两次，周线和月线会显示成日线；已经重复的缓存会自动重新获取（#183，感谢 @rmshimomura）
+- 修复：用到 `timenow` 的 Pine 脚本，价格每跳一次就把全部历史重算一遍，带循环的脚本会卡住界面；现在只算最新一根（#197，感谢 @zhegeshijiehuiyouai）
+- 修复：图例刷新时，指针下那一行的隐藏、设置、删除按钮会突然消失（#196，感谢 @zhegeshijiehuiyouai）
 - 修复：警报文字里的 `{{exchange}}`，Oanda、Biquote 和 Exness 的品种会写成 Binance
 
 ## 0.20.4
