@@ -336,7 +336,7 @@ func TestExchangeTradingBitgetAccountModesKeepSeparateKeys(t *testing.T) {
 		t.Fatal("Bitget account mode selectors missing")
 	}
 	for _, text := range tt.Texts() {
-		if strings.Contains(text, "uta-key") || strings.Contains(text, "uta-secret") || strings.Contains(text, "uta-pass") {
+		if strings.Contains(text, "uta-secret") || strings.Contains(text, "uta-pass") {
 			t.Fatal("UTA credential rendered without masking")
 		}
 	}

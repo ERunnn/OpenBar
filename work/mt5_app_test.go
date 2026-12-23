@@ -86,7 +86,7 @@ func TestMT5IsAskedForOnlyWhenPicked(t *testing.T) {
 
 	click(t, tt, "选择交易所")
 	tt.Wheel(testPoint(1000, 400), 0, 5000, false, 0)
-	tt.Frame()
+	tt.Advance(time.Second)
 	click(t, tt, "交易所：MT5")
 	drainPosts(t, posts, func() bool { return a.mt5Err != "" })
 	tt.Frame()
