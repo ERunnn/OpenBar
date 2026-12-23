@@ -56,13 +56,13 @@ OpenBar 在同一个全局搜索框（<kbd>⌘K</kbd> 或直接打字）和自�
 
 | 市场分类 | 代码写法示例 | 公开数据源 | 延迟与特性说明 |
 |---|---|---|---|
-| **加密货币现货** | `BTCUSDT`、`BYBIT:ETHUSDT`、`MEXC:SOLUSDT` | Binance (`data-api.binance.vision`) / Bybit v5 / MEXC | 实时 WebSocket，含 1300+ 币安现货，可自定义日线/涨跌起点 |
-| **USDT 永续合约** | `BTCUSDT.P`、`BYBIT:BTCUSDT.P`、`MEXC:ETHUSDT.P` | Binance (`fapi.binance.com`) / Bybit / MEXC | 实时推送，图例显示标记价、资金费率与下次结算倒计时（大陆需代理） |
+| **加密货币现货** | `BTCUSDT`、`BYBIT:ETHUSDT`、`MEXC:SOLUSDT`、`GATE:BTC_USDT` | Binance (`data-api.binance.vision`) / Bybit v5 / MEXC / Gate v4 | 实时 WebSocket，含 1300+ 币安现货，可自定义日线/涨跌起点 |
+| **USDT 永续合约** | `BTCUSDT.P`、`BYBIT:BTCUSDT.P`、`MEXC:ETHUSDT.P`、`GATE:BTC_USDT.P` | Binance (`fapi.binance.com`) / Bybit / MEXC / Gate | 实时推送，图例显示标记价、资金费率与下次结算倒计时（大陆需代理） |
 | **CME 期货** | `CME:NQ`、`CME:MNQ`、`CME:ES`、`CME:MES`、`CME:MGC`、`CME:MCL`、`CME:SI` | Yahoo Finance 公开接口 | 交易所真实成交价，晚 10 分钟，支持 **ETH 全时段 / RTH 常规时段**切换 |
 | **国内期货** | `SHFE:au`、`DCE:i`、`CZCE:SA`、`CFFEX:IF`、`INE:sc`、`GFEX:si`；具体合约如 `SHFE:au2606` | 信易科技天勤行情（DIFF 协议） | 实时，六家交易所 77 个品种，按品种区分夜盘；需要一个免费的快期账号，在「设置 › 数据源」里填写；填好后还有 5 秒 / 15 秒 / 30 秒的秒级 K 线 |
 | **外汇（18 对）** | `FX:EURUSD`、`FX:USDJPY`、`FX:USDCNH` | Yahoo Finance（主要/交叉/人民币货币对） | 按伦敦 0 点切日，小时线拼日线（730 天），无成交量柱 |
 | **美股与 ETF** | `US:NVDA`、`US:AAPL`、`US:QQQ` | Nasdaq 本机全量清单 + Yahoo Finance | 盘中价格，本机秒出结果，内置 90+ 常用中文名与公开公司图标 |
-| **沪深 A 股与指数** | `SSE:600795`、`SSE:000001`、`SZSE:399006` | **东方财富优先 + 腾讯行情自动兜底** | 国内直连、前复权，报价与 K 线分域限流冷却，东财拒连自动切换腾讯 |
+| **沪深 A 股与指数** | `SSE:600795`、`SSE:000001`、`SZSE:399006` | **自动 / 东方财富 / 腾讯 / 通达信** | 「设置 › 数据源」选源，顶栏选复权；股票日及以上周期默认前复权，通达信不复权 |
 | **港股与指数** | `HKEX:00700`、`HKEX:HSI`、`HKEX:HSTECH` | **东方财富优先 + 腾讯行情自动兜底** | 国内直连、前复权，小时线按港交所开盘时段对齐 |
 | **韩股与 VIX** | `KRX:000660`、`CBOE:VIX` | Yahoo Finance | KOSPI 主板晚 20 分钟，Cboe VIX 晚 15 分钟 |
 | **日股与日经 225** | `TSE:7203`、`TSE:130A`、`TVC:NI225` | Yahoo Finance + 东方财富搜索 | 东京证券交易所晚 20 分钟，日经 225 晚 30 分钟；可用中文名（`丰田`）或代码（`7203`）搜索 |
@@ -75,7 +75,10 @@ OpenBar 在同一个全局搜索框（<kbd>⌘K</kbd> 或直接打字）和自�
 - **Binance 现货**：`data-api.binance.vision` 与 `data-stream.binance.vision`，无需 API Key，币种图标来自 `www.binance.com` / `bin.bnbstatic.com` 并本地缓存。
 - **币安永续、Bybit、MEXC、Yahoo（期货/外汇/美股/韩股/日股/VIX）**：在中国大陆访问需开启系统代理（Windows「设置 › 网络和 Internet › 代理」、macOS「系统设置 › 网络 › 代理」或 `HTTPS_PROXY` / `HTTP_PROXY` 环境变量）。OpenBar 会自动重读系统代理，无需重启。
 - **美股与中文名**：美股代码清单每周从 `www.nasdaqtrader.com` 缓存到本机；其他美股、A 股与港股中文名按需查询 `searchapi.eastmoney.com`（国内直连）；美股图标来自 Financial Modeling Prep 公开 logo 并缓存一次。
-- **A 股与港股双源机制**：优先使用东方财富（`push2his.eastmoney.com` K 线与 `push2.eastmoney.com` 报价），两台服务器独立限流冷却；当东财拒连、报错或进入冷却期时，OpenBar 自动无缝切换到腾讯行情（`web.ifzq.gtimg.cn` / `ifzq.gtimg.cn` / `qt.gtimg.cn`），保证 K 线、实时轮询、报价和品种信息不断档。东财恢复后自动回切。
+- **A 股自动模式与港股双源机制**：东方财富的 `push2` 报价与 `push2his` K 线独立冷却。东财报错或进入冷却期时，腾讯行情（`web.ifzq.gtimg.cn`、`ifzq.gtimg.cn`、`qt.gtimg.cn`）提供 K 线、实时轮询、报价和品种信息。冷却结束后重新尝试东财。
+- **A 股数据源**：在「设置 › 数据源」的单个下拉框中选择自动、东方财富、腾讯行情或通达信。点击「确认」后应用并保存，所有 A 股图表、实时 K 线与报价一起切换；「取消」保留原选择。手动模式只使用所选源，失败时显示错误。自动模式优先东财、腾讯兜底，可选通达信补充分钟历史。港股始终使用东财与腾讯的自动路由。
+- **A 股复权**：顶栏只有一个复权下拉框，选择后立即生效并保存。东方财富与腾讯的股票日、周、月线支持前复权、后复权和不复权，默认前复权。分钟、小时、指数与通达信显示不复权并禁用下拉框，保留已选复权偏好。报价、涨跌幅与交易价格仍使用不复权行情。切换复权不会换算已有画线。
+- **通达信**：分钟、小时、日、周、月及自定义周期均不复权。自动模式的可选历史补充共用 5 秒总预算，失败时保留已有 HTTP K 线，无 K 线才报错；调用方取消仍返回取消错误。通达信使用裸 TCP，不支持 HTTP 代理，调用间不复用连接。手动通达信默认每 15 秒轮询，HTTP 与自动模式仍为 5 秒；休市间隔乘以 12。仅含港股的自选轮询保持 HTTP 默认间隔。
 - **国内期货**：OpenBar 像天勤 TqSdk 一样，用你自己的免费[快期账号](https://www.shinnytech.com/register-intro/)登录信易科技的行情（「设置 › 数据源」）。`SHFE:au` 跟着主力合约换月（`KQ.m@SHFE.au`），`SHFE:au2606` 是具体合约；郑商所合约写 `SR605` 或 `SR2605` 都行。账号和密码原样存在 `settings.json` 里。
 - **实时 / 延迟角标**：顶栏状态处，按成交即时到达的市场显示绿点「实时」，免费源晚到的市场显示琥珀色「延迟 X 分钟」（CME 10 分钟；Cboe VIX、伦敦、B3、泛欧交易所、Xetra、瑞士、意大利、马德里 15 分钟；韩股、日股 20 分钟；日经 225、美元指数 30 分钟），鼠标悬停可看到行情来源与延迟原因。
 - **自带 Twelve Data API Key**：在「设置 › 数据源」填上 [Twelve Data](https://twelvedata.com) 的 API Key（掩码输入），点「测试连接」查看套餐与今日已用额度，再勾选「优先用于外汇与延迟市场」。外汇以及晚到的欧股、日股、韩股、巴西股就改从 Twelve Data 的 REST 接口（`/time_series`、`/quote`、`/symbol_search`）取，历史更长，角标变为「实时」。免费套餐含外汇实时行情（每天 800 次额度），其他交易所需要 Twelve Data 付费套餐；不填 Key 时一切照旧。Key 只存在这台电脑的 `settings.json` 里，导出和同步都不会带走，Twelve Data 的 K 线缓存也与 Yahoo 的分开存放。
@@ -102,7 +105,7 @@ OpenBar 在同一个全局搜索框（<kbd>⌘K</kbd> 或直接打字）和自�
 - **可调宽自选栏与底部详情卡片**：默认宽度 380px 并支持拖拽拉宽（280–640px），也可切换至图表下方多列铺排或一键隐藏；支持 4 列点击排序（自选/最新价/涨跌/涨跌%）、千分位报价、点选一行按 <kbd>Delete</kbd> 或右键移出自选（悬停不遮挡数字）、22px 大图标、CME/沪深/港股角标与延迟 `D` 标识；A 股/港股中文名两行排布不截断；底部集成可折叠、可调高的标的详情卡片。
 - **五色彩旗、自定义清单与全局搜索**：支持红/蓝/绿/橙/紫五色彩旗标记与顶部过滤；可复制默认列表、创建多套自定义自选清单与分区并跨区拖拽排序；支持 <kbd>Space</kbd>/<kbd>↓</kbd> 与 <kbd>Shift+Space</kbd>/<kbd>↑</kbd> 快速顺序切标；点击左上角品种名、按 <kbd>⌘K</kbd> 或在图表区直接打字母即可唤出全局搜索。
 - **自选列表技术扫描器**（<kbd>Alt+S</kbd> 或「工具」菜单）：在选定周期上并行计算当前自选全部品种的 Wilder RSI(14)、MACD(12,26,9) 柱与交叉、EMA(20/50) 趋势、相对放量（RVOL）、布林带(20,2) %B 与综合评级，支持筛选、列排序与点击切图。
-- **加密货币实时 L2 盘口深度**（<kbd>Alt+D</kbd> 或「工具」菜单）：支持 Binance 现货/永续与 Bybit 现货/永续，侧栏实时展示十档盘口、买卖盘差、买卖失衡比例与累计深度曲线，点击任意挂单价可一键创建价格警报。
+- **加密货币实时 L2 盘口深度**（<kbd>Alt+D</kbd> 或「工具」菜单）：支持 Binance 现货/永续、Bybit 现货/永续与 Gate 现货/永续，侧栏实时展示十档盘口、买卖盘差、买卖失衡比例与累计深度曲线，点击任意挂单价可一键创建价格警报。
 
 ### 3. 38 个内置指标与策略、Pine Script v5/v6 与策略回测
 - **38 个按 TradingView 口径校验的内置项**：包含 8 个原生 Go 指标（MA、EMA、BOLL、MACD、RSI、KDJ、VOL 与可视范围成交量分布 **VPVR**，标出 POC、70% 价值区 VAH/VAL、涨跌量拆分与价格轴标签）和 30 个内置 Pine 脚本（覆盖均线、通道、趋势、震荡、波动、成交量，新增**聪明钱结构 SMC**、**K 线形态识别**、**RSI 背离**、**线性回归通道**含 R² 读数，以及 3 个内置策略）。支持叠加多个同类型指标与模板保存/追加。
@@ -135,7 +138,7 @@ Binance 永续入场单的保护单在成交后另行提交。待保护记录保
 
 - 查询余额、当前委托、近期历史订单与永续持仓。
 - 下市价单或限价单、撤单、平掉选定的永续持仓，并提交持仓止盈止损单。
-- 填写交易所原生交易对代码。Binance、Bitget 使用 `BTCUSDT`，OKX 现货使用 `BTC-USDT`，永续使用 `BTC-USDT-SWAP`。OKX 永续数量单位是张；Bitget 现货市价买入选择计价币数量时按计价币金额下单。
+- 填写交易所原生交易对代码。Binance、Bitget 使用 `BTCUSDT`，Gate 使用 `BTC_USDT`，OKX 现货使用 `BTC-USDT`，永续使用 `BTC-USDT-SWAP`。OKX 永续数量单位是张；Bitget 现货市价买入选择计价币数量时按计价币金额下单。
 - 先启用本次会话交易，再核对并确认每笔操作；可在 **设置 › 交易** 按操作关闭确认。网络请求失败时成交状态可能未知，应先刷新订单再决定是否重下。
 
 密钥单独保存在 `settings.json` 同目录下的 `trading/accounts.json`。支持 POSIX 权限的系统上，目录权限为 `0700`，文件权限为 `0600`。该文件明文存储密钥，不参与 OpenBar 的配置导出与同步。账户数据按需刷新，未接入私有账户 WebSocket。交易窗口的交易对独立于图表品种。

@@ -260,6 +260,7 @@ type application struct {
 	before           style
 	oandaBefore      oandaSettings // the OANDA account as the settings opened, for 取消
 	beforeTq         [2]string
+	ashareBefore     market.AShareSource
 	twelveBefore     twelveSettings // the Twelve Data account as the settings opened, for 取消
 	twelveCheck      twelveCheck
 	beforeAPI        bool
@@ -372,11 +373,13 @@ type application struct {
 }
 
 func newApplication(set settings, file string, bin market.Binance, post func(func())) *application {
+	set.AShareSource = set.AShareSource.Normalized()
+	set.Adjustment = set.Adjustment.Normalized()
 	set.Tabs = tabsOf(set) // settings from before the tabs have the one chart area
 	tq := &market.TqSdk{HTTP: bin.HTTP}
 	tq.SetLogin(set.TqUser, set.TqPass)
 	a := &application{
-		bin: bin, yahoo: market.NewYahoo(bin.HTTP), east: market.Eastmoney{HTTP: bin.HTTP}, tv: market.TVScan{HTTP: bin.HTTP},
+		bin: bin, yahoo: market.NewYahoo(bin.HTTP), east: market.Eastmoney{HTTP: bin.HTTP, AShareSource: set.AShareSource, Adjustment: set.Adjustment}, tv: market.TVScan{HTTP: bin.HTTP},
 		oanda:  market.Oanda{HTTP: bin.HTTP, Token: set.Oanda.Token, Account: set.Oanda.Account, Live: set.Oanda.Live},
 		bq:     market.Biquote{HTTP: bin.HTTP},
 		twelve: market.TwelveData{HTTP: bin.HTTP, Key: set.TwelveData.key()},
@@ -420,11 +423,14 @@ func newApplication(set settings, file string, bin market.Binance, post func(fun
 		saveImage:      func(string, []byte) (string, error) { return "", nil },
 		saveCSV:        func(string, []byte) (string, error) { return "", nil },
 		saveXLSX:       func(string, []byte) (string, error) { return "", nil },
-		icons:          newIcons("", bin.Icons, bin.Icon),
-		lang:           ownLanguage(),
+		icons: newIcons("", func(ctx context.Context, kept map[string]string) (map[string]string, error) {
+			return market.CoinIcons(ctx, bin.HTTP, kept)
+		}, bin.Icon),
+		lang: ownLanguage(),
 	}
 	// Read the clients at call time: tests and proxies can replace them after
 	// the application is built.
+	a.icons.gate = market.Gate{HTTP: bin.HTTP}.Info
 	a.allFetch = func(ctx context.Context) ([]market.Ticker, error) { return a.bin.Tickers(ctx) }
 	a.oandaFetch = func(ctx context.Context) ([]byte, error) { return market.OandaList(ctx, bin.HTTP, a.oanda) }
 	a.perpFetch = func(ctx context.Context) ([]market.Ticker, error) {
@@ -676,6 +682,7 @@ func (a *application) current() settings {
 	s := a.set
 	if a.editing {
 		s.Chart = a.before
+		s.AShareSource = a.ashareBefore
 	}
 	if a.indEditing {
 		s.Charts = slices.Clone(s.Charts)
@@ -923,7 +930,9 @@ func (a *application) feed(ctx context.Context, f *sharedFeed, feed market.Feed,
 						a.refreshWatch()
 					}
 				})
-				a.onPrice(sym, bar.C)
+				if a.barPricesAreQuotes(sym, iv) {
+					a.onPrice(sym, bar.C)
+				}
 				if len(liveBars) > 0 {
 					a.checkIndicatorAlerts(sym, iv, liveBars, closed)
 				}
@@ -1234,6 +1243,9 @@ func (a *application) follow(ctx context.Context, feed market.Feed, list []strin
 		mu.Unlock()
 		if len(batch) > 0 {
 			a.post(func() {
+				if ctx.Err() != nil {
+					return
+				}
 				maps.Copy(a.quotes, batch)
 				a.refreshWatch()
 				for _, t := range batch {
@@ -1809,7 +1821,7 @@ func (a *application) barFeedOf(sym string) market.Feed {
 	}
 	if market.IsEastmoney(sym) {
 		e := a.east
-		e.Raw = a.set.Unadjusted
+		e.Adjustment = a.set.Adjustment
 		return e
 	}
 	return a.feedOf(sym)
@@ -2288,10 +2300,24 @@ func daySession(sym string) (market.Instrument, bool) {
 }
 
 // perpKind is what a perpetual is: 永续, or for one on a stock or gold,
-// 股票永续 or 商品永续.
+// 股票永续 or 商品永续. A Gate perpetual's symbol info is not in yet in the
+// search: Gate's contract kinds say it then.
 func (a *application) perpKind(sym string) string {
 	if s := a.infos[sym]; s.Desc != "" {
 		return lang.T(s.Desc)
+	}
+	if ex, ok := market.ExchangeOf(sym); ok && ex.Name == "Gate" && market.IsPerp(sym) {
+		base, _ := a.names(sym)
+		if a.icons.gateInfo == nil {
+			a.loadGate()
+		} else {
+			switch a.icons.gateInfo.Perps[iconCoin(base)] {
+			case "stocks":
+				return lang.T("股票永续")
+			case "metals", "commodities":
+				return lang.T("商品永续")
+			}
+		}
 	}
 	return lang.T("永续")
 }
