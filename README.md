@@ -211,7 +211,7 @@ go test ./...
 go build -trimpath -ldflags="-H windowsgui -s -w" -o ../outputs/OpenBar.exe .
 
 # macOS (Apple Silicon; for Intel add -platform darwin/amd64)
-go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.11 build -skip-dmg
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.15 build -skip-dmg
 
 # Linux (x64): needs GTK 4.14+ at run time, no cgo or GTK headers to build
 go build -trimpath -ldflags="-s -w" -o ../outputs/openbar .

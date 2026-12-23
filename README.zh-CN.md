@@ -212,7 +212,7 @@ go test ./...
 go build -trimpath -ldflags="-H windowsgui -s -w" -o ../outputs/OpenBar.exe .
 
 # macOS (Apple 芯片；Intel 加上 -platform darwin/amd64)
-go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.11 build -skip-dmg
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.15 build -skip-dmg
 
 # Linux (x64)：运行时需要 GTK 4.14+，编译不需要 cgo 和 GTK 头文件
 go build -trimpath -ldflags="-s -w" -o ../outputs/openbar .
