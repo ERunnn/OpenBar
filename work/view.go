@@ -781,7 +781,13 @@ func (a *application) chart(t *ui.Theme, k palette) {
 			a.publishUI()
 		}
 	}
-	box.Style(mygostyle.Cursor(cursorShape)).OnHover(func(in bool) { over = in; refreshPointer() }).OnPointerMove(func(x, y float32) {
+	box.Style(mygostyle.Cursor(cursorShape)).OnHover(func(in bool) {
+		over = in
+		if in {
+			cl.legendRow = ""
+		}
+		refreshPointer()
+	}).OnPointerMove(func(x, y float32) {
 		r := box.Bounds()
 		hx, hy, over = x, y, x >= 0 && y >= 0 && x < r.W && y < r.H
 		a.on(cl, func() {
@@ -1657,6 +1663,10 @@ func (a *application) results(t *ui.Theme, k palette) {
 	}
 	f := a.filter(q)
 	groups := a.searchGroups(f)
+	mt5 := f.exchange == "MT5" && (a.mt5Err != "" || a.mt5List == nil)
+	if mt5 {
+		a.mt5Note(t)
+	}
 	if f != a.searchShown {
 		a.searchShown, a.searchIdx, a.searchReveal = f, 0, true
 	}
@@ -1677,6 +1687,7 @@ func (a *application) results(t *ui.Theme, k palette) {
 	a.qb.selected = ui.NewSignal(selected)
 	if len(shown) == 0 {
 		switch {
+		case mt5:
 		case q == "":
 			note(lang.T("没有可浏览的品种"))
 		case a.allState < 2 || a.perpState < 2 && a.perpState != 0 || a.usAsking == q || a.zhAsking == q:

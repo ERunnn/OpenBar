@@ -9,7 +9,7 @@
 [English](README.md) · **简体中文** · [中文官网](https://margbug01.github.io/OpenBar/zh.html) · [English Site](https://margbug01.github.io/OpenBar/) · [下载最新版](https://github.com/margbug01/OpenBar/releases/latest) · [更新记录](CHANGELOG.md)
 
 [![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-23272e?style=flat-square&logo=windows&logoColor=white)](https://github.com/margbug01/OpenBar/releases/latest)
-[![macOS 13+ Apple Silicon](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon-23272e?style=flat-square&logo=apple&logoColor=white)](https://github.com/margbug01/OpenBar/releases/latest)
+[![macOS 13+ Apple Silicon and Intel](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon%20%7C%20Intel-23272e?style=flat-square&logo=apple&logoColor=white)](https://github.com/margbug01/OpenBar/releases/latest)
 [![Linux x64](https://img.shields.io/badge/Linux-x64-23272e?style=flat-square&logo=linux&logoColor=white)](https://github.com/margbug01/OpenBar/releases/latest)
 [![Go 1.27](https://img.shields.io/badge/Go-1.27-23272e?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
 [![UI MyGo](https://img.shields.io/badge/UI-MyGo-15624a?style=flat-square)](https://github.com/egoist/mygo)
@@ -20,7 +20,7 @@
 
 </div>
 
-> **OpenBar**（0.6.1 及以前曾叫 Candle）是面向 Windows 10/11、macOS 13+（Apple 芯片）与 Linux（x64）的开源原生桌面看图软件，采用 Go + MyGo 直接编译。无需 Electron / WebView 网页壳、免登录账号、免付费订阅，公开行情免交易所 API Key，在单个轻量安装包（macOS DMG 5.5 MB / Windows ZIP 7.2 MB）里提供 8 种图表类型（含平均 K 线、砖形图与基线图）、38 个内置指标与策略（含 VPVR、SMC、K 线形态、RSI 背离与线性回归通道）、Pine Script v5/v6 指标与 `strategy()` 策略回测、17 种画线工具（含锚定 VWAP 与盈亏比）、多品种百分比对比叠加、41 种多图布局、后台桌面价格警报、支持模拟下单的 K 线回放、自选技术扫描器、加密货币实时 L2 盘口深度、交易笔记、一键导出 CSV 与按需开启的本机 AI/Agent HTTP 接口。
+> **OpenBar**（0.6.1 及以前曾叫 Candle）是面向 Windows 10/11、macOS 13+（Apple 芯片和 Intel）与 Linux（x64）的开源原生桌面看图软件，采用 Go + MyGo 直接编译。无需 Electron / WebView 网页壳、免登录账号、免付费订阅，公开行情免交易所 API Key，在单个轻量安装包（macOS DMG 5.5 MB / Windows ZIP 7.2 MB）里提供 8 种图表类型（含平均 K 线、砖形图与基线图）、38 个内置指标与策略（含 VPVR、SMC、K 线形态、RSI 背离与线性回归通道）、Pine Script v5/v6 指标与 `strategy()` 策略回测、17 种画线工具（含锚定 VWAP 与盈亏比）、多品种百分比对比叠加、41 种多图布局、后台桌面价格警报、支持模拟下单的 K 线回放、自选技术扫描器、加密货币实时 L2 盘口深度、交易笔记、一键导出 CSV 与按需开启的本机 AI/Agent HTTP 接口。
 
 ## 目录
 
@@ -69,6 +69,7 @@ OpenBar 在同一个全局搜索框（<kbd>⌘K</kbd> 或直接打字）和自�
 | **欧股与 UCITS ETF** | `EURONEXT:MC`、`XAMS:ASML`、`XETR:SAP`、`XETR:VWCE`、`LSE:CSPX`、`SIX:NESN`、`MIL:RACE`、`BME:SAN` | Yahoo Finance | 泛欧交易所（巴黎 `EURONEXT:` ↔ `.PA`、阿姆斯特丹 `XAMS:` ↔ `.AS`、布鲁塞尔 `XBRU:` ↔ `.BR`、里斯本 `XLIS:` ↔ `.LS`）、Xetra `XETR:` ↔ `.DE`、伦敦证券交易所 `LSE:` ↔ `.L`、瑞士证券交易所 `SIX:` ↔ `.SW`、意大利证券交易所 `MIL:` ↔ `.MI`、马德里证券交易所 `BME:` ↔ `.MC`；晚 15 分钟，按各自当地时间切日（9:00–17:30，伦敦与里斯本 8:00–16:30），图例标出计价货币（EUR、GBX/GBP/USD、CHF）；可用名称（`nestle`、`vwce`、`雀巢`）或 Yahoo 代码（`SAP.DE`、`CSPX.L`）搜索 |
 | **布加勒斯特证券交易所（BVB）** | `BVB:TLV`、`BVB:SNP`、`BVB:H2O`、`BVB:BET` | Yahoo Finance | Yahoo 有行情的 276 只罗马尼亚股票（另有基金）和 BET 指数，代码 `BVB:` ↔ `.RO`（如 `TLV.RO`、指数 `^BET.RO`）；晚 15 分钟，按布加勒斯特时间 10:00–17:45 切日，计价货币 RON；可用名称（`banca transilvania`、`hidroelectrica`）或 Yahoo 代码（`TLV.RO`）搜索 |
 | **Exness 差价合约** | `EXNESS:XAUUSD`、`EXNESS:EURUSD`、`EXNESS:BTCUSD` | 你自己的 Exness 账户（Exness Trader API 1.0.2） | K 线最小 1 秒（`S1`/`S5`/`S15`），签名 WebSocket 实时 bid 报价；在「交易所 API」里配置账户 |
+| **MetaTrader 5** | `MT5:EURUSD`、`MT5:US30.cash`、`MT5:#AAPL` | 你自己的券商，经同一台 Windows 电脑上的 MT5 终端 | 券商的全部品种，MT5 自己的 K 线和实时 bid 报价；[要运行一个小的桥接程序](#metatrader-5) |
 
 <details>
 <summary>展开查看各数据源细节、代理规则与缓存目录</summary>
@@ -148,7 +149,7 @@ Binance 永续入场单的保护单在成交后另行提交。待保护记录保
 
 ## OpenBar 与 TradingView 桌面版对比
 
-| 对比维度 | OpenBar（v0.20.4） | TradingView 桌面版（免费档） |
+| 对比维度 | OpenBar（v0.20.5） | TradingView 桌面版（免费档） |
 |---|---|---|
 | **底层架构与体积** | Go + MyGo 原生编译（DMG 5.5 MB / ZIP 7.2 MB） | Electron / Chromium 封装，体积与内存占用较大 |
 | **账号与订阅费用** | MIT 开源免费，看图免登录、免 API Key、无广告 | 需注册账号，多项核心功能需按月付费订阅 |
@@ -180,12 +181,23 @@ Binance 永续入场单的保护单在成交后另行提交。待保护记录保
 
 ## 下载安装与快速开始
 
-到 [GitHub Releases](https://github.com/margbug01/OpenBar/releases/latest) 下载最新版本（`v0.20.4`）：
+到 [GitHub Releases](https://github.com/margbug01/OpenBar/releases/latest) 下载最新版本（`v0.20.5`）：
 
-- **macOS 13 及以上（Apple 芯片）**：下载 `OpenBar-v0.20.4-macos-arm64.dmg`，将 `OpenBar.app` 拖进「应用程序」再打开。
-- **Windows 10 / 11（x64）**：下载 `OpenBar-v0.20.4-windows-x64.zip`，解压到有写入权限的文件夹（如桌面或 `D:\OpenBar`，勿放 `Program Files` 以免影响自动更新），双击 `OpenBar.exe` 即可运行。
-- **Linux（x64，GTK 4.14 及以上）**：安装 `OpenBar-v0.20.4-linux-amd64.deb`（Debian 13+、Ubuntu 24.04+）或 `OpenBar-v0.20.4-linux-amd64.rpm`（Fedora、openSUSE），会自动装好 GTK 并提供 `openbar` 命令；Arch Linux 下载 `PKGBUILD` 后运行 `makepkg -si`；也可以运行 `curl -fsSL https://github.com/margbug01/OpenBar/releases/latest/download/install.sh | sh` 装到当前用户的 `~/.local`，这样应用内更新可用。deb / rpm / PKGBUILD 安装的版本不在应用内更新，随新的安装包升级。
+- **macOS 13 及以上**：Apple 芯片下载 `OpenBar-v0.20.5-macos-arm64.dmg`，Intel 下载 `OpenBar-v0.20.5-macos-amd64.dmg`，将 `OpenBar.app` 拖进「应用程序」再打开。
+- **Windows 10 / 11（x64）**：下载 `OpenBar-v0.20.5-windows-x64.zip`，解压到有写入权限的文件夹（如桌面或 `D:\OpenBar`，勿放 `Program Files` 以免影响自动更新），双击 `OpenBar.exe` 即可运行。
+- **Linux（x64，GTK 4.14 及以上）**：安装 `OpenBar-v0.20.5-linux-amd64.deb`（Debian 13+、Ubuntu 24.04+）或 `OpenBar-v0.20.5-linux-amd64.rpm`（Fedora、openSUSE），会自动装好 GTK 并提供 `openbar` 命令；Arch Linux 下载 `PKGBUILD` 后运行 `makepkg -si`；也可以运行 `curl -fsSL https://github.com/margbug01/OpenBar/releases/latest/download/install.sh | sh` 装到当前用户的 `~/.local`，这样应用内更新可用。deb / rpm / PKGBUILD 安装的版本不在应用内更新，随新的安装包升级。
 - **界面语言与自动更新**：默认随系统语言自动切换简体中文或 English（「设置 › 版面 › 语言」可手动改）。软件启动及每 12 小时自动检查 GitHub 新版，支持在「设置 › 关于」一键校验签名并增量更新重启。
+
+### MetaTrader 5
+
+OpenBar 通过一个只读的 Python 小程序 [`mt5_bridge.py`](tools/mt5_bridge)，从同一台 Windows 电脑上的 MT5 终端读取你券商的行情。它只监听 `127.0.0.1`，拒绝网页访问，不会下单。
+
+1. 打开 MT5 并登录（模拟账户也可以），保持运行。
+2. 安装 [Python 3.12](https://www.python.org/downloads/)（64 位），然后运行 `pip install MetaTrader5 aiohttp tzdata`。
+3. 下载 [`mt5_bridge.py`](https://raw.githubusercontent.com/margbug01/OpenBar/main/tools/mt5_bridge/mt5_bridge.py)，运行 `python mt5_bridge.py`，窗口不要关。
+4. 在 OpenBar 里按 `Ctrl+K`，「交易所」选 **MT5**，再选品种。
+
+程序会从实时报价读出券商的服务器时间；休市时读不到，就用上次记住的，没有则按 UTC+2/+3（美国夏令时）算。K 线和 MT5 差几个小时的话，用 `--server-tz` 指定：`ny`（UTC+2/+3，美国夏令时）、`eu`（UTC+2/+3，欧洲夏令时）或固定时差如 `3`、`0`。
 
 ### 从源码编译
 
@@ -199,8 +211,8 @@ go test ./...
 # Windows (x64)
 go build -trimpath -ldflags="-H windowsgui -s -w" -o ../outputs/OpenBar.exe .
 
-# macOS (Apple Silicon)
-go run github.com/egoist/mygo/cmd/mygo@v0.11.1 build -skip-dmg
+# macOS (Apple 芯片；Intel 加上 -platform darwin/amd64)
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.11 build -skip-dmg
 
 # Linux (x64)：运行时需要 GTK 4.14+，编译不需要 cgo 和 GTK 头文件
 go build -trimpath -ldflags="-s -w" -o ../outputs/openbar .
@@ -281,7 +293,7 @@ VWAP、`timeframe.change("D")` 等按交易日计算的规则：加密货币按 
 - **交易范围**：交易窗口支持 Binance、OKX、Bitget 现货及 USDT 永续账户，以及通过 Exness Trader API 1.0.2 接入的 Exness 差价合约账户（Ed25519 签名；开平仓、部分平仓、限价/止损挂单、止盈止损），其余行情源仅用于看图。K 线回放模拟下单与 Pine 策略回测仍为本地模拟。
 - **部分市场覆盖与延迟**：未接入北交所、韩国 KOSDAQ、币安交割/币本位合约以及 Bybit/MEXC 的 USDC 永续；CME 期货晚 10 分钟、韩股与日股晚 20 分钟、VIX 与欧洲各交易所晚 15 分钟、日经 225 晚 30 分钟，Yahoo 的日股分钟线从 9:00 开盘后几分钟才开始；外汇来自 Yahoo 公开源，无成交量，周日开盘头几小时缺失，日线最多回看 730 天。
 - **A 股 / 港股分钟历史上限**：东方财富分钟线约 1.5 个月（1m 仅当日）；触发腾讯兜底时 5m/15m 最多 320 根、1h 最多 400 根、1m 最多 800 根、港股分钟线最多 5 个交易日。
-- **平台范围**：macOS 预编译包当前仅支持 Apple Silicon（arm64），未打包 Intel x64。Linux 包只有 x64，需要 GTK 4.14 及以上；文字用系统字体排版，DejaVu Sans 这类偏宽的字体下少数标签会以省略号结尾。
+- **平台范围**：macOS 预编译包有 Apple 芯片（arm64）和 Intel（amd64）两种，都需要 macOS 13 及以上。Linux 包只有 x64，需要 GTK 4.14 及以上；文字用系统字体排版，DejaVu Sans 这类偏宽的字体下少数标签会以省略号结尾。
 
 ---
 
@@ -377,9 +389,9 @@ CME 实时行情需要交易所付费授权，公开免费源（Yahoo、TradingV
 图标母版位于 [docs/icon.svg](docs/icon.svg) 与 [docs/icon-macos.svg](docs/icon-macos.svg)。改版本或图标后重新生成两份 `.syso`：
 
 ```powershell
-go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64 --icon assets/icon.png --manifest gui --product-name OpenBar --file-description "OpenBar K 线图" --product-version 0.20.4 --file-version 0.20.4 --original-filename OpenBar.exe
+go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64 --icon assets/icon.png --manifest gui --product-name OpenBar --file-description "OpenBar K 线图" --product-version 0.20.5 --file-version 0.20.5 --original-filename OpenBar.exe
 cd cmd/candleshim
-go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64 --icon ../../assets/icon.png --manifest gui --product-name OpenBar --file-description "OpenBar（原 Candle）" --product-version 0.20.4 --file-version 0.20.4 --original-filename Candle.exe
+go run github.com/tc-hib/go-winres@v0.3.3 simply --arch amd64 --icon ../../assets/icon.png --manifest gui --product-name OpenBar --file-description "OpenBar（原 Candle）" --product-version 0.20.5 --file-version 0.20.5 --original-filename Candle.exe
 ```
 
 重新生成 macOS 图标：
@@ -390,7 +402,7 @@ go run tools/macicon.go docs/icon-macos.svg work/assets/icon-macos.png
 
 ### 发版流程
 
-使用 [`tools/release.go`](tools/release.go) 自动完成版本同步、Windows `.syso` 与 `Candle.exe` 转接程序构建、三平台并行 `mygo build`、DMG/ZIP/deb/rpm/PKGBUILD 打包和并发上传：
+使用 [`tools/release.go`](tools/release.go) 自动完成版本同步、Windows `.syso` 与 `Candle.exe` 转接程序构建、各平台并行 `mygo build`、DMG/ZIP/deb/rpm/PKGBUILD 打包和并发上传：
 
 1. **一次性预装工具**（装进 `GOBIN`，省去每次 `go run` 编译开销）：
 
@@ -402,18 +414,18 @@ go run tools/macicon.go docs/icon-macos.svg work/assets/icon-macos.png
 3. 生成或编辑 [`CHANGELOG.md`](CHANGELOG.md) 顶部的 `## <版本>` 说明：
 
    ```sh
-   openbar-release changelog 0.20.4
+   openbar-release changelog 0.20.5
    ```
 
 4. 一键测试、改版本号、提交打 tag 并发布：
 
    ```sh
    # 本机全并行签名构建 + 并发上传（私钥不出本机）
-   openbar-release cut 0.20.4 -mode local
+   openbar-release cut 0.20.5 -mode local
 
    # 或仅推送 tag，由 GitHub Actions (.github/workflows/release.yml) 各平台并行构建发布
    # （需先在仓库 Secrets 配置 MYGO_UPDATER_PRIVATE_KEY）
-   openbar-release cut 0.20.4 -mode tag
+   openbar-release cut 0.20.5 -mode tag
    ```
 
 分步调用同样支持：`openbar-release bump <版本>`、`openbar-release build`、`openbar-release upload -publish`。私钥默认读取 `$HOME/Library/Application Support/mygo/update-keys/Candle/mygo-update.key`（权限 600，绝不提交到仓库），也可通过 `MYGO_UPDATER_PRIVATE_KEY` 传入；公钥配置在 `work/mygo.json` 的 `updates.publicKey`。

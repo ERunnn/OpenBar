@@ -302,8 +302,7 @@ func (a *application) legendRow(t *ui.Theme, k palette, ind *indicator, kind *in
 	if drag {
 		row.Drag(paneDrag{id}).Style(mygostyle.Cursor(mygostyle.CursorGrab)).Tooltip(lang.T("拖动可上下调整副图顺序"))
 	}
-	hovered := ui.NewSignal(false)
-	row.OnHover(hovered.Set)
+	hovered := owner.legendHover(row, fmt.Sprintf("ind-%d", id))
 	row.Style(mygostyle.Hover(mygostyle.Background(a.set.Chart.Background.or(k.bg)), mygostyle.BorderWidth(1), mygostyle.BorderColor(k.line)))
 	row.Children(func() {
 		name := t.Text
@@ -503,6 +502,36 @@ func (a *application) legendFold(t *ui.Theme, k palette, n int) {
 		a.indCollapsed = !a.indCollapsed
 		a.save()
 	})
+}
+
+// legendHover is whether the pointer is over row, the legend's row key. A
+// rebuilt legend makes its rows anew: the one under the pointer starts with
+// its buttons, or it would be too short to reach the pointer again.
+func (cl *cell) legendHover(row ui.Element, key string) *ui.Signal[bool] {
+	held := cl.legendRow == key
+	hovered := ui.NewSignal(held)
+	set := func(in bool) {
+		hovered.Set(in)
+		if in {
+			cl.legendRow = key
+		} else if cl.legendRow == key {
+			cl.legendRow = ""
+		}
+	}
+	row.OnHover(set).OnPointerMove(func(x, y float32) {
+		r := row.Bounds()
+		cl.legendPointer = ui.Point{X: r.X + x, Y: r.Y + y}
+	})
+	ui.Watch(row.Size().Get, func(size, _ ui.Size) {
+		if size.Width == 0 { // not laid out yet
+			return
+		}
+		if held && !row.Bounds().Contains(cl.legendPointer) { // the row moved away
+			set(false)
+		}
+		held = false
+	})
+	return hovered
 }
 
 func legendButton(t *ui.Theme, k palette, key, label string, icon *ui.SVG) ui.Element {

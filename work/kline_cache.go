@@ -122,6 +122,8 @@ func (a *application) klineProfile(sym string) (source, kind, profile string) {
 		source, kind, profile = "Biquote", "forex", "default"
 	case market.IsExness(sym):
 		source, kind, profile = "Exness", "cfd", "default"
+	case market.IsMT5(sym):
+		source, kind, profile = "MT5", "cfd", "default"
 	case market.IsPSX(sym):
 		source, kind, profile = "PSX", "psx", "default"
 	case market.IsMOEX(sym):

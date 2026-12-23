@@ -9,7 +9,7 @@
 **English** · [简体中文](README.zh-CN.md) · [Website](https://margbug01.github.io/OpenBar/) · [中文官网](https://margbug01.github.io/OpenBar/zh.html) · [Download Latest](https://github.com/margbug01/OpenBar/releases/latest) · [Changelog](CHANGELOG.md)
 
 [![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-23272e?style=flat-square&logo=windows&logoColor=white)](https://github.com/margbug01/OpenBar/releases/latest)
-[![macOS 13+ Apple Silicon](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon-23272e?style=flat-square&logo=apple&logoColor=white)](https://github.com/margbug01/OpenBar/releases/latest)
+[![macOS 13+ Apple Silicon and Intel](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon%20%7C%20Intel-23272e?style=flat-square&logo=apple&logoColor=white)](https://github.com/margbug01/OpenBar/releases/latest)
 [![Linux x64](https://img.shields.io/badge/Linux-x64-23272e?style=flat-square&logo=linux&logoColor=white)](https://github.com/margbug01/OpenBar/releases/latest)
 [![Go 1.27](https://img.shields.io/badge/Go-1.27-23272e?style=flat-square&logo=go&logoColor=white)](https://go.dev/)
 [![UI MyGo](https://img.shields.io/badge/UI-MyGo-15624a?style=flat-square)](https://github.com/egoist/mygo)
@@ -20,7 +20,7 @@
 
 </div>
 
-> **OpenBar** (formerly Candle through v0.6.1) is a free, open-source native desktop alternative to TradingView for Windows 10/11, macOS 13+ (Apple Silicon), and Linux (x64). Compiled directly in Go + MyGo with no Electron or WebView shell, no login wall, no subscription, and no exchange API key requirement for public charting, OpenBar ships 8 chart types (including Heikin Ashi, Renko, and Baseline), 38 built-in indicators and strategies (including VPVR, SMC, Candlestick Patterns, RSI Divergence, and Linear Regression Channel), Pine Script v5/v6 indicators and `strategy()` backtesting, 17 drawing tools (including Anchored VWAP and risk/reward sizing), multi-symbol percentage compare, all 41 multi-chart layouts, background desktop price alerts, Bar Replay with paper trading, a watchlist technical screener, live crypto L2 order book depth, chart notes, CSV export, and an opt-in loopback HTTP API for local AI agents inside a single lightweight binary (5.5 MB macOS DMG / 7.2 MB Windows ZIP).
+> **OpenBar** (formerly Candle through v0.6.1) is a free, open-source native desktop alternative to TradingView for Windows 10/11, macOS 13+ (Apple Silicon and Intel), and Linux (x64). Compiled directly in Go + MyGo with no Electron or WebView shell, no login wall, no subscription, and no exchange API key requirement for public charting, OpenBar ships 8 chart types (including Heikin Ashi, Renko, and Baseline), 38 built-in indicators and strategies (including VPVR, SMC, Candlestick Patterns, RSI Divergence, and Linear Regression Channel), Pine Script v5/v6 indicators and `strategy()` backtesting, 17 drawing tools (including Anchored VWAP and risk/reward sizing), multi-symbol percentage compare, all 41 multi-chart layouts, background desktop price alerts, Bar Replay with paper trading, a watchlist technical screener, live crypto L2 order book depth, chart notes, CSV export, and an opt-in loopback HTTP API for local AI agents inside a single lightweight binary (5.5 MB macOS DMG / 7.2 MB Windows ZIP).
 
 ## Contents
 
@@ -69,6 +69,7 @@ OpenBar combines **11 global asset classes** in one instant symbol search (<kbd>
 | **European Stocks & UCITS ETFs** | `EURONEXT:MC`, `XAMS:ASML`, `XETR:SAP`, `XETR:VWCE`, `LSE:CSPX`, `SIX:NESN`, `MIL:RACE`, `BME:SAN` | Yahoo Finance | Euronext (Paris `EURONEXT:` ↔ `.PA`, Amsterdam `XAMS:` ↔ `.AS`, Brussels `XBRU:` ↔ `.BR`, Lisbon `XLIS:` ↔ `.LS`), Xetra `XETR:` ↔ `.DE`, LSE `LSE:` ↔ `.L`, SIX `SIX:` ↔ `.SW`, Borsa Italiana `MIL:` ↔ `.MI`, BME `BME:` ↔ `.MC`; 15-min delayed, each on its own clock (9:00–17:30, London and Lisbon 8:00–16:30) with its currency (EUR, GBX/GBP/USD, CHF) in the legend; find them by name (`nestle`, `vwce`) or by Yahoo ticker (`SAP.DE`, `CSPX.L`) |
 | **Bucharest Stock Exchange (BVB)** | `BVB:TLV`, `BVB:SNP`, `BVB:H2O`, `BVB:BET` | Yahoo Finance | all 276 Romanian shares Yahoo Finance carries, the BET ETF and the BET index (Bucharest Exchange Trading), `BVB:` ↔ `.RO` (TLV is `TLV.RO`, BET is `^BET.RO`); 15-min delayed, 10:00–17:45 Bucharest time in RON; find them by name (`banca transilvania`, `hidroelectrica`) or by Yahoo ticker (`TLV.RO`) |
 | **Exness CFDs** | `EXNESS:XAUUSD`, `EXNESS:EURUSD`, `EXNESS:BTCUSD` | Your Exness account through the Exness Trader API 1.0.2 | Candles from 1 second (`S1`/`S5`/`S15`) up; live bid ticks over a signed WebSocket; set up the account in the Exchange API dialog |
+| **MetaTrader 5** | `MT5:EURUSD`, `MT5:US30.cash`, `MT5:#AAPL` | Your broker, through the MT5 terminal on the same Windows PC | Every symbol the broker has, with MT5's own candles and live bid; [needs a small bridge program](#metatrader-5) |
 
 <details>
 <summary>Expand data source notes, proxy handling, and local storage paths</summary>
@@ -147,7 +148,7 @@ The exchange validates tick size, quantity precision, minimum notional, permissi
 
 ## OpenBar vs. TradingView Desktop
 
-| Criterion | OpenBar (v0.20.4) | TradingView Desktop (Free tier) |
+| Criterion | OpenBar (v0.20.5) | TradingView Desktop (Free tier) |
 |---|---|---|
 | **Runtime & package size** | Native Go + MyGo binary (5.5 MB macOS DMG / 7.2 MB Windows ZIP) | Electron / Chromium wrapper with larger footprint |
 | **Account & pricing** | MIT open-source, free, no login or API key for charting, no ads | Account required; paid plans unlock core charting limits |
@@ -179,12 +180,23 @@ The exchange validates tick size, quantity precision, minimum notional, permissi
 
 ## Download & Quick Start
 
-Download `v0.20.4` from [GitHub Releases](https://github.com/margbug01/OpenBar/releases/latest):
+Download `v0.20.5` from [GitHub Releases](https://github.com/margbug01/OpenBar/releases/latest):
 
-- **macOS 13+ (Apple Silicon)**: Download `OpenBar-v0.20.4-macos-arm64.dmg` and drag `OpenBar.app` into **Applications** before opening.
-- **Windows 10 / 11 (x64)**: Download `OpenBar-v0.20.4-windows-x64.zip`, extract to a user-writable folder (avoid `Program Files` so in-app updates can replace the binary), and launch `OpenBar.exe`.
-- **Linux (x64, GTK 4.14+)**: Install `OpenBar-v0.20.4-linux-amd64.deb` (Debian 13+, Ubuntu 24.04+) or `OpenBar-v0.20.4-linux-amd64.rpm` (Fedora, openSUSE), which pull in GTK and add the `openbar` command; on Arch Linux, download `PKGBUILD` and run `makepkg -si`; or install for your user in `~/.local`, where in-app updates work, with `curl -fsSL https://github.com/margbug01/OpenBar/releases/latest/download/install.sh | sh`. Packages from deb, rpm or the PKGBUILD update with the next package, not in the app.
+- **macOS 13+**: Download `OpenBar-v0.20.5-macos-arm64.dmg` (Apple Silicon) or `OpenBar-v0.20.5-macos-amd64.dmg` (Intel) and drag `OpenBar.app` into **Applications** before opening.
+- **Windows 10 / 11 (x64)**: Download `OpenBar-v0.20.5-windows-x64.zip`, extract to a user-writable folder (avoid `Program Files` so in-app updates can replace the binary), and launch `OpenBar.exe`.
+- **Linux (x64, GTK 4.14+)**: Install `OpenBar-v0.20.5-linux-amd64.deb` (Debian 13+, Ubuntu 24.04+) or `OpenBar-v0.20.5-linux-amd64.rpm` (Fedora, openSUSE), which pull in GTK and add the `openbar` command; on Arch Linux, download `PKGBUILD` and run `makepkg -si`; or install for your user in `~/.local`, where in-app updates work, with `curl -fsSL https://github.com/margbug01/OpenBar/releases/latest/download/install.sh | sh`. Packages from deb, rpm or the PKGBUILD update with the next package, not in the app.
 - **Language & self-updates**: Follows OS locale automatically (English or Simplified Chinese; switchable under **Settings › Canvas › Language**). Checks GitHub on startup and every 12 hours, applying Ed25519-verified binary delta patches via **Settings › About**.
+
+### MetaTrader 5
+
+OpenBar reads your broker's markets from the MT5 terminal on the same Windows PC, through a small read-only Python program, [`mt5_bridge.py`](tools/mt5_bridge). It listens on `127.0.0.1` only, refuses web pages, and never trades.
+
+1. Open MT5, log in (a demo account works) and keep it open.
+2. Install [Python 3.12](https://www.python.org/downloads/) (64-bit), then run `pip install MetaTrader5 aiohttp tzdata`.
+3. Download [`mt5_bridge.py`](https://raw.githubusercontent.com/margbug01/OpenBar/main/tools/mt5_bridge/mt5_bridge.py) and run `python mt5_bridge.py`. Keep its window open.
+4. In OpenBar, press `Ctrl+K`, set **Exchange** to **MT5**, and pick a market.
+
+If candles are hours off from MT5's, set the broker's server time with `--server-tz`; see the [bridge's guide](tools/mt5_bridge/README.md).
 
 ### Build from Source
 
@@ -198,8 +210,8 @@ go test ./...
 # Windows (x64)
 go build -trimpath -ldflags="-H windowsgui -s -w" -o ../outputs/OpenBar.exe .
 
-# macOS (Apple Silicon)
-go run github.com/egoist/mygo/cmd/mygo@v0.11.1 build -skip-dmg
+# macOS (Apple Silicon; for Intel add -platform darwin/amd64)
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.11 build -skip-dmg
 
 # Linux (x64): needs GTK 4.14+ at run time, no cgo or GTK headers to build
 go build -trimpath -ldflags="-s -w" -o ../outputs/openbar .
@@ -271,7 +283,7 @@ Place `.pine` files in `%APPDATA%\OpenBar\indicators` (Windows), `~/Library/Appl
 
 - **Trading scope**: The exchange trading window supports Binance, OKX, and Bitget spot and USDT perpetual accounts, and Exness CFD accounts through the Exness Trader API 1.0.2 (Ed25519-signed; positions, pending and stop orders, SL/TP, close and partial close). Other market feeds remain charting-only. Bar Replay paper trading and Pine backtests remain local simulations.
 - **Feed delays & caps**: CME futures are 10-min delayed, Korean KOSPI and Tokyo stocks 20-min delayed, Cboe VIX and Europe's exchanges 15-min and the Nikkei 225 30-min delayed. Yahoo's Tokyo minutes start a few minutes after the 9:00 open. Forex comes from Yahoo without volume and covers up to 730 daily bars. China/HK intraday history depth is bounded by Eastmoney (~1.5 months) or Tencent failover windows (320–800 bars / 5 HK trading days).
-- **Platform coverage**: Prebuilt macOS releases target Apple Silicon (arm64) only; Intel Macs are not packaged. Linux releases are x64 only and need GTK 4.14 or later; text is laid out with the system font, so with wide fonts such as DejaVu Sans a few labels end in an ellipsis.
+- **Platform coverage**: Prebuilt macOS releases come for Apple Silicon (arm64) and Intel (amd64); both need macOS 13 or later. Linux releases are x64 only and need GTK 4.14 or later; text is laid out with the system font, so with wide fonts such as DejaVu Sans a few labels end in an ellipsis.
 
 ---
 
