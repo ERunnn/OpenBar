@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15, macos-15-intel, windows-latest]
+        os: [ubuntu-latest, macos-15, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
@@ -81,9 +81,6 @@ jobs:
           - os: macos-15
             platform: darwin/arm64
             name: pr-preview-macos-arm64
-          - os: macos-15-intel
-            platform: darwin/amd64
-            name: pr-preview-macos-amd64
           - os: ubuntu-latest
             platform: windows/amd64
             name: pr-preview-windows-x64
