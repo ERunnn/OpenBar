@@ -155,6 +155,9 @@ type Instrument struct {
 	Spot  time.Duration
 	Index bool // an index (上证指数, VIX), found by its names as a future is
 	FX    bool // a currency pair, which Yahoo has with no volume
+	// HoursOnly is a market Yahoo has no days, weeks or months of but the
+	// newest: they are made of its hours, 730 days back.
+	HoursOnly bool
 }
 
 // The CME contracts OpenBar offers. Yahoo has the micro contracts' own trades
@@ -318,6 +321,16 @@ func ExtSession(now time.Time) Session {
 // IsUSStock is whether id is a stock or an ETF listed in New York.
 func IsUSStock(id string) bool { return strings.HasPrefix(id, "US:") }
 
+// grouping is how in's bars of interval are made of its days, weeks or
+// months, false for those Yahoo has or plan makes.
+func (in Instrument) grouping(interval string) (grouping, bool) {
+	if days := map[string]int{"1w": 5, "1M": 23}[interval]; in.HoursOnly && days > 0 {
+		iv, _ := ParseInterval(interval)
+		return grouping{iv: iv, base: "1d", n: days, loc: in.clock(), shift: 12 * 3_600_000}, true
+	}
+	return calendarGrouping(interval, in.clock())
+}
+
 // plan is how y makes in's bars of interval: as Yahoo has them, or grouped
 // from the session's start (3 minutes of 1, 2, 4 and 12 hours of hours),
 // and for a future's regular hours bars
@@ -343,7 +356,7 @@ func (y Yahoo) plan(in Instrument, interval string) (barPlan, bool) {
 		p.src, p.group = yahooIntervals["1h"], 12
 	case "1d":
 		p.src = yahooIntervals["1d"]
-		if in.FX {
+		if in.FX || in.HoursOnly {
 			p.src, p.group = yahooIntervals["1h"], 24
 		}
 	case "1w":
@@ -469,7 +482,7 @@ func (y Yahoo) klines(ctx context.Context, symbol, interval string, end int64, l
 	if !ok || !IsYahoo(symbol) {
 		return nil, fmt.Errorf("yahoo: no market %q", symbol)
 	}
-	if g, ok := calendarGrouping(interval, in.clock()); ok {
+	if g, ok := in.grouping(interval); ok {
 		return g.klines(ctx, y, symbol, end, limit, 5000)
 	}
 	p, ok := y.plan(in, interval)
@@ -543,7 +556,7 @@ func (y Yahoo) Repeats(symbol, interval string, bars []Bar) bool {
 	}
 	in, _ := InstrumentOf(symbol)
 	open := func(t int64) int64 { return iv.bucket(t, in.clock(), false) }
-	if g, ok := calendarGrouping(interval, in.clock()); ok {
+	if g, ok := in.grouping(interval); ok {
 		open = g.key
 	} else if iv.Intraday() {
 		p, ok := y.plan(in, interval)
@@ -648,7 +661,7 @@ func (y Yahoo) Stream(ctx context.Context, symbol, interval string, fn func(bar 
 
 func (y Yahoo) stream(ctx context.Context, symbol, interval string, fn func(bar Bar, closed bool, at int64)) error {
 	in, ok := InstrumentOf(symbol)
-	if g, cal := calendarGrouping(interval, in.clock()); ok && cal {
+	if g, cal := in.grouping(interval); ok && cal {
 		return g.stream(ctx, y, symbol, fn)
 	}
 	p, ok2 := y.plan(in, interval)
