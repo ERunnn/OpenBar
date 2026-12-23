@@ -62,7 +62,7 @@ var (
 func (m MT5) base() string { return strings.TrimRight(cmp.Or(m.Base, MT5DefaultBase), "/") }
 
 func (m MT5) offline() error {
-	return errors.New(lang.F("连不上 MT5 桥接程序（%s）：请先运行 tools/mt5_bridge/mt5_bridge.py，并保持 MT5 终端已登录", m.base()))
+	return errors.New(lang.F("连不上 MT5 桥接程序（%s）：先打开 MT5 并登录，再运行 mt5_bridge.py", m.base()))
 }
 
 // call is a GET of the bridge; an answer of the bridge's own (a bad symbol,
@@ -348,7 +348,7 @@ func (m MT5) Symbols(ctx context.Context, names ...string) ([]Symbol, error) {
 // MT5List is every symbol the terminal's server has, for the search: the
 // ones in its Market Watch and the rest. Its Alias is the broker's own
 // folder for it ("Forex\Majors"), so a search for "crypto" or "indices"
-// finds what the broker files there.
+// finds what the broker files there. A terminal not logged in has none.
 func MT5List(ctx context.Context, m MT5) ([]Instrument, error) {
 	body, err := m.call(ctx, "/symbols", nil)
 	if err != nil {
@@ -359,6 +359,9 @@ func MT5List(ctx context.Context, m MT5) ([]Instrument, error) {
 	}
 	if err := json.Unmarshal(body, &got); err != nil {
 		return nil, fmt.Errorf("mt5 symbols: %w", err)
+	}
+	if len(got.Symbols) == 0 {
+		return nil, errors.New(lang.T("MT5 里没有品种：请先登录账户"))
 	}
 	out := make([]Instrument, 0, len(got.Symbols))
 	for _, s := range got.Symbols {

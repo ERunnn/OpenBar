@@ -326,6 +326,9 @@ func (a *application) exchangeMenu(t *ui.Theme, k palette, field ui.Element) {
 					if !on {
 						a.set.SearchExchange = key
 						a.save()
+						if key == "MT5" {
+							a.loadMT5()
+						}
 					}
 					open.Set(false)
 					field.Focus()
@@ -460,6 +463,9 @@ func (a *application) symbolSearch(t *ui.Theme, k palette) {
 	}
 	first := !a.symShown
 	a.symShown = true
+	if first {
+		a.loadMT5()
+	}
 	compare := a.symSearchCompare
 	size := c.Size()
 	dialogBase(&a.symSearch, func(backdrop, panel ui.Element) {
@@ -550,13 +556,15 @@ func (a *application) symbolSearch(t *ui.Theme, k palette) {
 			type sources struct {
 				gen, all, perps int
 				us, zh, watch   string
+				mt5Loading      bool
+				mt5Err          string
 			}
 			catalogs := modelValue(a, func() sources {
 				var watch string
 				if a.query == "" {
 					watch = strings.Join(a.watchedSymbols(), "\x00")
 				}
-				return sources{a.searchGen, a.allState, a.perpState, a.usAsking, a.zhAsking, watch}
+				return sources{a.searchGen, a.allState, a.perpState, a.usAsking, a.zhAsking, watch, a.mt5Loading, a.mt5Err}
 			})
 			type resultKey struct {
 				filter  searchFilter

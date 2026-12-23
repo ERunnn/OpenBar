@@ -157,7 +157,7 @@ type application struct {
 	mt5List    []market.Instrument
 	mt5ByID    map[string]int
 	mt5Loading bool
-	mt5Retry   bool // a load is waiting to try again
+	mt5Err     string // why the last load did not come
 
 	// The search's instrument lists, cached on disk so it works before they
 	// come. The fetchers are fields so it can be tested without a network.
@@ -523,7 +523,6 @@ func (a *application) start() {
 	a.loadOanda()
 	a.loadBiquote()
 	a.loadExness()
-	a.loadMT5()
 	a.loadIcons(false)
 	a.spawn(a.syncClock)
 	a.watchUpdates()
