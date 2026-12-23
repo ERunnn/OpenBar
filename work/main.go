@@ -71,6 +71,13 @@ func main() {
 		}
 		return path, os.WriteFile(path, data, 0o644)
 	}
+	a.openCSV = func() ([]byte, error) {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: win, Title: lang.T("导入策略参数"), Filters: []mygo.FileFilter{{Name: "CSV", Extensions: []string{"csv"}}}})
+		if err != nil || len(paths) == 0 {
+			return nil, err
+		}
+		return os.ReadFile(paths[0])
+	}
 	a.saveXLSX = func(name string, data []byte) (string, error) {
 		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 			Parent: win, Title: lang.T("导出 Excel 文件"), DefaultPath: name,

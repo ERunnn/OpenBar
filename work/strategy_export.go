@@ -73,7 +73,8 @@ func (a *application) exportStrategyExcel() {
 	}
 }
 
-// strategyInputsSheet is what the backtest ran on, then its inputs.
+// strategyInputsSheet is what the backtest ran on, then its inputs under a
+// header loadStrategyInputs knows, for the sheet saved as a CSV to load too.
 func (a *application) strategyInputsSheet(r strategyReport) xlsxSheet {
 	day := func(ms int64) string { return time.UnixMilli(ms).Format(strategyDateLayout) }
 	dates := ""

@@ -665,7 +665,15 @@ func (a *application) strategyEmptyState(t *ui.Theme, k palette) {
 	})
 }
 
-func (a *application) strategyKPIs(t *ui.Theme, k palette, res *pine.StrategyResult) {
+// strategyFigure is one number of a backtest: its name, itself, and a note.
+type strategyFigure struct {
+	title, value, note string
+	ink, noteInk       mygostyle.Color
+}
+
+// strategyFigures are the numbers a backtest is judged by first, for the
+// report and the strategy's settings.
+func strategyFigures(t *ui.Theme, k palette, res *pine.StrategyResult) []strategyFigure {
 	winRateText := "—"
 	if res.TotalTrades > 0 {
 		winRateText = fmt.Sprintf("%.1f%%", res.WinRate)
@@ -687,6 +695,15 @@ func (a *application) strategyKPIs(t *ui.Theme, k palette, res *pine.StrategyRes
 		ddSub = "-" + formatUSD(res.MaxDrawdown)
 		ddCol = k.down
 	}
+	return []strategyFigure{
+		{lang.T("净利润"), formatSignedUSD(res.NetProfit), pctText(res.NetProfitPct, 2), k.move(res.NetProfit), k.move(res.NetProfit)},
+		{lang.T("胜率"), winRateText, lang.F("%d胜 / %d负", res.WinningTrades, res.LosingTrades), t.Text, t.TextMuted},
+		{lang.T("盈亏比"), pfText, pfSub, t.Text, t.TextMuted},
+		{lang.T("最大回撤"), ddText, ddSub, ddCol, t.TextMuted},
+	}
+}
+
+func (a *application) strategyKPIs(t *ui.Theme, k palette, res *pine.StrategyResult) {
 	sharpeText := "—"
 	sharpeCol := t.Text
 	if res.TotalTrades > 0 || res.PosSide != 0 {
@@ -725,10 +742,9 @@ func (a *application) strategyKPIs(t *ui.Theme, k palette, res *pine.StrategyRes
 	}
 	ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.NoShrink(true), mygostyle.Padding(12, 24, 8, 24), mygostyle.Gap(8)).Children(func() {
 		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(8)).Children(func() {
-			kpiCard(lang.T("净利润"), formatSignedUSD(res.NetProfit), pctText(res.NetProfitPct, 2), k.move(res.NetProfit), k.move(res.NetProfit))
-			kpiCard(lang.T("胜率"), winRateText, lang.F("%d胜 / %d负", res.WinningTrades, res.LosingTrades), t.Text, t.TextMuted)
-			kpiCard(lang.T("盈亏比"), pfText, pfSub, t.Text, t.TextMuted)
-			kpiCard(lang.T("最大回撤"), ddText, ddSub, ddCol, t.TextMuted)
+			for _, f := range strategyFigures(t, k, res) {
+				kpiCard(f.title, f.value, f.note, f.ink, f.noteInk)
+			}
 		})
 		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(8)).Children(func() {
 			kpiCard(lang.T("夏普比率"), sharpeText, lang.T("年化"), sharpeCol, t.TextMuted)
