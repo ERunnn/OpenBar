@@ -781,7 +781,13 @@ func (a *application) chart(t *ui.Theme, k palette) {
 			a.publishUI()
 		}
 	}
-	box.Style(mygostyle.Cursor(cursorShape)).OnHover(func(in bool) { over = in; refreshPointer() }).OnPointerMove(func(x, y float32) {
+	box.Style(mygostyle.Cursor(cursorShape)).OnHover(func(in bool) {
+		over = in
+		if in {
+			cl.legendRow = ""
+		}
+		refreshPointer()
+	}).OnPointerMove(func(x, y float32) {
 		r := box.Bounds()
 		hx, hy, over = x, y, x >= 0 && y >= 0 && x < r.W && y < r.H
 		a.on(cl, func() {

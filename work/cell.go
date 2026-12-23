@@ -22,6 +22,8 @@ type cell struct {
 	chartEl                      ui.Element
 	hoveredBar                   *ui.Signal[int]
 	dataRevision, legendRevision *ui.Signal[uint64]
+	legendRow                    string   // the legend row under the pointer, by its key
+	legendPointer                ui.Point // where in the window it was last there
 	// The chart. gen counts the symbol and interval switches: an answer for
 	// an earlier one arrives with an older gen and is dropped.
 	symbol, interval string

@@ -133,6 +133,39 @@ func TestCompareControlsStayHoveredAfterRebuild(t *testing.T) {
 	}
 }
 
+// A row's buttons take no room until the pointer is on it.
+func TestLegendRowKeepsNoRoomForButtons(t *testing.T) {
+	a := withIndicators("ma")
+	a.set.Chart.IndLegendValues = false
+	tt := newTester(a, true)
+	defer tt.Close()
+	tt.MoveTo(testPoint(600, 400))
+	tt.Frame()
+	idle := findBounds(t, tt, "MA 5")
+	hoverRow(t, tt, "MA 5")
+	if hovered := findBounds(t, tt, "MA 5"); hovered.W < idle.W+3*22 {
+		t.Fatalf("the row is %g wide with its buttons, %g without: room was kept for them", hovered.W, idle.W)
+	}
+}
+
+// A row the rebuilt legend puts elsewhere leaves its buttons behind.
+func TestLegendRowMovedAwayDropsButtons(t *testing.T) {
+	a := withIndicators("ma", "boll")
+	tt := newTester(a, true)
+	defer tt.Close()
+	hoverRow(t, tt, "BOLL 20 2")
+	if !tt.HasText("指标设置") {
+		t.Fatal("no buttons on the row under the pointer")
+	}
+	a.deleteIndicator(a.indicators[0].ID)
+	a.publishUI()
+	tt.Frame()
+	tt.Frame()
+	if tt.HasText("指标设置") {
+		t.Fatal("the row moved up from under the pointer and kept its buttons")
+	}
+}
+
 // The chart beside a short legend row is the chart's: the crosshair follows
 // the pointer there and a right click opens the chart's menu.
 func TestChartBesideShortLegendRow(t *testing.T) {
