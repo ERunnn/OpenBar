@@ -387,6 +387,9 @@ func (a *application) candlesPage(t *ui.Theme, k palette) {
 			ui.NumberInput(renkoBoxValue, 0, 1e12, step).OnChange(func() { st.RenkoBox = renkoBoxValue.Peek() }).Key("renko-box").Style(s.Width(170), s.NoShrink(true)).Label(lang.T("砖块大小"))
 			ui.Text(lang.T("0 为自动 (ATR)")).Style(s.FontSize(12), s.TextColor(t.TextMuted), s.Grow(1), s.MinWidth(0))
 		})
+		a.checkRow(&st.RenkoWicks, "显示影线", func() {
+			ui.Text(lang.T("最高价和最低价会含影线，指标和策略回测的止损止盈跟着变")).Style(s.FontSize(12), s.TextColor(t.TextMuted), s.Grow(1), s.MinWidth(0))
+		})
 	})
 	section(t, "颜色")
 	row("快速配色", func() {

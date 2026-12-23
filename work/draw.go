@@ -1282,14 +1282,19 @@ func (a *application) drawBars(p *ui.Painter, plot ui.Rect, k palette, bars []ma
 		for i := from; i <= to; i++ {
 			b := bars[i]
 			up := b.C >= b.O
-			body, edge := k.bodyDown, st.BorderDown.or(k.bodyDown)
+			body, edge, wick := k.bodyDown, st.BorderDown.or(k.bodyDown), st.WickDown.or(k.bodyDown)
 			if up {
-				body, edge = k.bodyUp, st.BorderUp.or(k.bodyUp)
+				body, edge, wick = k.bodyUp, st.BorderUp.or(k.bodyUp), st.WickUp.or(k.bodyUp)
 			}
 			xc := plot.X + v.x(i, plot.W, n)
 			left, right := snap(xc-v.spacing/2), snap(xc+v.spacing/2)
 			t, bt := snap(y(max(b.O, b.C))), snap(y(min(b.O, b.C)))
 			box := ui.Rect{X: left, Y: t, W: max(right-left, px), H: max(bt-t, px)}
+			if st.RenkoWicks {
+				cx := strokeCenter(mid(xc), stroke, px)
+				p.Line(cx, snap(y(b.H)), cx, box.Y, stroke, wick)
+				p.Line(cx, box.Y+box.H, cx, snap(y(b.L)), stroke, wick)
+			}
 			if st.Body {
 				p.Fill(box, body, 0)
 			}
