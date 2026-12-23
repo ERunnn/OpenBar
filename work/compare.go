@@ -582,7 +582,7 @@ func (a *application) compareLegendRow(t *ui.Theme, k palette, cs *compareSeries
 		}
 		ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.NoShrink(true), s.Background(dotCol))
 		fixedText(ui.Span{Text: name, Style: s.Of(s.FontSize(12), s.FontWeight(500), s.TextColor(nameCol))}).Style(s.Margin(0, 2, 0, 0))
-		ui.Show(func() bool { return hovered.Get() || cs.Hidden }, func() {
+		legendButtonSlot(func() bool { return hovered.Get() || cs.Hidden }, func() {
 			if cs.Hidden {
 				legendButton(t, k, "cmp-eye-"+sym, "显示对比", eyeOffIcon).OnClick(func() {
 					a.on(owner, func() { a.toggleCompare(sym) })
@@ -593,7 +593,7 @@ func (a *application) compareLegendRow(t *ui.Theme, k palette, cs *compareSeries
 				})
 			}
 		})
-		ui.Show(hovered, func() {
+		legendButtonSlot(hovered.Get, func() {
 			legendButton(t, k, "cmp-del-"+sym, "移除对比", trashIcon).OnClick(func() {
 				a.on(owner, func() { a.removeCompare(sym) })
 			})

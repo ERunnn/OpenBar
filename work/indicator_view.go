@@ -356,7 +356,7 @@ func (a *application) legendRow(t *ui.Theme, k palette, ind *indicator, kind *in
 			cl := a.cell
 			ui.Text(func() (hint string) { cl.dataRevision.Get(); a.on(cl, func() { hint, _ = a.liveHint(kind) }); return }).Style(mygostyle.FontSize(12), mygostyle.TextColor(t.TextMuted), mygostyle.SingleLine(true), mygostyle.Margin(0, 4, 0, 0))
 		}
-		ui.Show(func() bool { return hovered.Get() || ind.Hidden }, func() {
+		legendButtonSlot(func() bool { return hovered.Get() || ind.Hidden }, func() {
 			label, icon := "隐藏指标", eyeIcon
 			if ind.Hidden {
 				label, icon = "显示指标", eyeOffIcon
@@ -366,7 +366,7 @@ func (a *application) legendRow(t *ui.Theme, k palette, ind *indicator, kind *in
 				a.save()
 			})
 		})
-		ui.Show(hovered, func() {
+		legendButtonSlot(hovered.Get, func() {
 			legendButton(t, k, fmt.Sprintf("ind-gear-%d", id), "指标设置", gearIcon).OnClick(func() {
 				if kind.broken != "" {
 					a.openEditor(kind.key, "")
@@ -374,7 +374,9 @@ func (a *application) legendRow(t *ui.Theme, k palette, ind *indicator, kind *in
 					a.openIndicator(id)
 				}
 			})
-			if len(kind.switches()) > 0 {
+		})
+		if len(kind.switches()) > 0 {
+			legendButtonSlot(hovered.Get, func() {
 				label := "开关：在图例下展开"
 				if ind.Toggles {
 					label = "开关：收起"
@@ -383,12 +385,16 @@ func (a *application) legendRow(t *ui.Theme, k palette, ind *indicator, kind *in
 					ind.Toggles = !ind.Toggles
 					a.save()
 				})
-			}
-			if a.canAlertIndicator(kind) {
+			})
+		}
+		if a.canAlertIndicator(kind) {
+			legendButtonSlot(hovered.Get, func() {
 				legendButton(t, k, fmt.Sprintf("ind-alert-%d", id), "添加指标警报", bellIcon).OnClick(func() {
 					a.on(owner, func() { a.openIndicatorAlert(id) })
 				})
-			}
+			})
+		}
+		legendButtonSlot(hovered.Get, func() {
 			legendButton(t, k, fmt.Sprintf("ind-del-%d", id), "删除指标", clearIcon).OnClick(func() {
 				a.on(owner, func() { a.deleteIndicator(id) })
 			})
@@ -502,6 +508,13 @@ func (a *application) legendFold(t *ui.Theme, k palette, n int) {
 	b.OnClick(func() {
 		a.indCollapsed = !a.indCollapsed
 		a.save()
+	})
+}
+
+// legendButtonSlot keeps the row under the pointer while its buttons are hidden.
+func legendButtonSlot(visible func() bool, build func()) {
+	ui.Box().Style(mygostyle.Width(22), mygostyle.Height(22), mygostyle.NoShrink(true)).Children(func() {
+		ui.Show(visible, build)
 	})
 }
 
