@@ -45,7 +45,6 @@ type Script struct {
 	late              func() *Script
 	globalTail        bool
 	lastHistory       bool
-	wallClock         bool
 	securityLookahead bool
 	uniformPlots      []bool
 	plotColors        []float64
@@ -392,7 +391,7 @@ func (s *Script) Run(m *Machine, bars []market.Bar, inputs []float64, from int, 
 	}
 	resized := len(bars) != m.n
 	redrawHistory := s.lastHistory && (resized || m.env.LastClosed != env.LastClosed)
-	if from > 0 && (from < m.n-1 || len(bars) < m.n || s.wallClock || resized && (s.globalTail || m.projectedTime) || redrawHistory) {
+	if from > 0 && (from < m.n-1 || len(bars) < m.n || resized && (s.globalTail || m.projectedTime) || redrawHistory) {
 		from = 0
 	}
 	if from == m.n && from > 0 {
