@@ -23,6 +23,7 @@ import (
 	"cmp"
 	"compress/flate"
 	"context"
+	"debug/buildinfo"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -452,9 +453,11 @@ func cmdBuild(args []string) error {
 		fmt.Printf("  built candleshim in %s\n", time.Since(ts).Round(time.Millisecond))
 	}
 
+	// An older mygo writes other bundles: v0.11.1's say they open on macOS 12.
 	mygoBin := findTool("mygo")
-	if mygoBin == "" {
-		fmt.Printf("  tip: run 'go run tools/release.go setup' once to pre-install mygo and save ~5s per build\n")
+	if info, err := buildinfo.ReadFile(mygoBin); err != nil || info.Main.Version != mygoCLIVersion {
+		mygoBin = ""
+		fmt.Printf("  tip: run 'go run tools/release.go setup' once to pre-install mygo %s and save ~5s per build\n", mygoCLIVersion)
 	}
 
 	// Build each platform concurrently into its own isolated output dir so
