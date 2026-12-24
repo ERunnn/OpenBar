@@ -265,7 +265,7 @@ The remaining 30 built-ins (27 indicators and 3 strategies) are written in Pine 
 - **Oscillators**: StochRSI (3, 3, 14, 14), CCI (20), Williams %R (14), ROC (9), TRIX (18), BIAS (6, 12, 24), RSI Divergence (14, 5/5 pivots, regular and optional hidden)
 - **Volatility**: ATR (14, RMA)
 - **Volume**: Session VWAP (optional std-dev bands), OBV, MFI (14), CMF (20)
-- **Patterns**: Smart Money Concepts SMC (swing 5, BOS/CHoCH, FVG, Order Blocks), Candlestick Patterns (Engulfing, Hammer/Shooting Star, Morning/Evening Star, Doji), Chan Theory 缠论 (bar inclusion, fractals, strokes ≥4 merged bars, simplified segments, pivot zones, type-3 buy/sell points, 7 alert conditions)
+- **Patterns**: Smart Money Concepts SMC (internal and swing BOS/CHoCH, Order Blocks with mitigation, FVGs that narrow as they fill, EQH/EQL, liquidity sweeps, previous day/week high/low, premium/discount), Candlestick Patterns (Engulfing, Hammer/Shooting Star, Morning/Evening Star, Doji), Chan Theory 缠论 (bar inclusion, fractals, strokes ≥4 merged bars, simplified segments, pivot zones, type-3 buy/sell points, 7 alert conditions)
 - **Strategies**: Dual EMA Crossover Strategy (9/21), SuperTrend Strategy (10, 3)
 
 </details>
