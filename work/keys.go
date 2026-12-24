@@ -33,6 +33,7 @@ const (
 	cmdTree
 	cmdScreener
 	cmdWatch
+	cmdResetChart
 	cmdCount
 )
 
@@ -46,17 +47,18 @@ type command struct {
 }
 
 var commands = [cmdCount]command{
-	cmdSearch:    {"search", "搜索品种", ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyK}, func(a *application) { a.openSymSearch("") }},
-	cmdNewTab:    {"new-tab", "新建标签", ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyT}, func(a *application) { a.setPopup(&a.tabMenu, true) }},
-	cmdAlerts:    {"alerts", "价格警报", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyA}, func(a *application) { a.openAlerts(0) }},
-	cmdStrategy:  {"strategy", "策略回测", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyB}, func(a *application) { a.openStrategyTester(0) }},
-	cmdOrderBook: {"order-book", "盘口深度", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyD}, (*application).toggleOrderBook},
-	cmdGoto:      {"goto", "转到日期", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyG}, (*application).openGoto},
-	cmdNotes:     {"notes", "交易笔记", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyN}, (*application).openNotes},
-	cmdMarketMap: {"market-map", "市场热力图", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyH}, (*application).openMarketMap},
-	cmdTree:      {"tree", "对象树", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyO}, (*application).openTree},
-	cmdScreener:  {"screener", "技术扫描器", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyS}, (*application).openScreener},
-	cmdWatch:     {"watch", "加入或移出自选", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyW}, (*application).toggleWatchCurrent},
+	cmdSearch:     {"search", "搜索品种", ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyK}, func(a *application) { a.openSymSearch("") }},
+	cmdNewTab:     {"new-tab", "新建标签", ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyT}, func(a *application) { a.setPopup(&a.tabMenu, true) }},
+	cmdAlerts:     {"alerts", "价格警报", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyA}, func(a *application) { a.openAlerts(0) }},
+	cmdStrategy:   {"strategy", "策略回测", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyB}, func(a *application) { a.openStrategyTester(0) }},
+	cmdOrderBook:  {"order-book", "盘口深度", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyD}, (*application).toggleOrderBook},
+	cmdGoto:       {"goto", "转到日期", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyG}, (*application).openGoto},
+	cmdNotes:      {"notes", "交易笔记", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyN}, (*application).openNotes},
+	cmdMarketMap:  {"market-map", "市场热力图", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyH}, (*application).openMarketMap},
+	cmdTree:       {"tree", "对象树", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyO}, (*application).openTree},
+	cmdScreener:   {"screener", "技术扫描器", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyS}, (*application).openScreener},
+	cmdWatch:      {"watch", "加入或移出自选", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyW}, (*application).toggleWatchCurrent},
+	cmdResetChart: {"reset-chart", "重置图表", ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyR}, (*application).resetView},
 }
 
 // keyBinds are the keys the user bound in place of commands' defaults, by

@@ -450,7 +450,7 @@ func (a *application) candlesPage(t *ui.Theme, k palette) {
 	ui.Row().Style(s.Width(s.Fill), s.MinHeight(40), s.Align(s.Center)).Children(func() {
 		clickIntradayValue := ui.NewSignal(st.ClickIntraday)
 		ui.Checkbox(clickIntradayValue, lang.T("单击 K 线打开分时")).OnChange(func() { st.ClickIntraday = clickIntradayValue.Peek() }).Key("check-单击 K 线打开分时").
-			Tooltip(lang.T("日线上双击一根 K 线总能打开那天的分时；勾上后单击也行"))
+			Tooltip(lang.T("日线图可右键打开当天分时图；勾上后单击 K 线也能打开，双击用于最大化或还原窗格"))
 	})
 }
 

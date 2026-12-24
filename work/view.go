@@ -801,7 +801,7 @@ func (a *application) chart(t *ui.Theme, k palette) {
 		a.on(cl, func() {
 			if ev.Kind == ui.PointerPress {
 				a.menuDrawing = 0
-				if ev.Button != 0 && a.tool == "" && a.creating == nil {
+				if ev.Button != 0 && a.tool == "" && a.creating == nil && ev.X < a.plotW && ev.Y < a.plotH {
 					if d, _ := a.hitDrawing(a.mapper(), ev.X, ev.Y); d != nil {
 						a.menuDrawing, a.sel = d.ID, d.ID // selected, as TradingView's
 					}
@@ -847,7 +847,7 @@ func (a *application) chart(t *ui.Theme, k palette) {
 						}
 					}
 				}
-				a.chartMenu(m, price)
+				a.chartMenu(m, price, hx, hy)
 			})
 		}).
 		Draw(func(p *ui.Painter, r ui.Rect) {
@@ -1096,6 +1096,7 @@ const (
 // otherwise.
 func (a *application) zoomBar(k palette, chart ui.Element, near *ui.Signal[bool]) {
 	cl := a.cell
+	resetShortcut := modelValue(a, func() ui.KeyShortcut { return a.keyOf(cmdResetChart) })
 	left := func() float32 { return (chart.Size().Get().Width - axisW - zoomBarW) / 2 }
 	var out, in, back, on, reset ui.Element
 	bar := ui.Row().Key("zoom-bar").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Left(left), mygostyle.Bottom(zoomBarB), mygostyle.Height(zoomChip), mygostyle.Gap(zoomGap), mygostyle.Align(mygostyle.Center)).PassThrough(true)
@@ -1109,6 +1110,7 @@ func (a *application) zoomBar(k palette, chart ui.Element, near *ui.Signal[bool]
 			on = a.zoomBarButton(k, "on", "向右滚动", scrollRightIcon)
 		})
 		reset = a.zoomBarButton(k, "reset", "重置图表", resetIcon)
+		reset.Tooltip(func() string { return withKey(lang.T("重置图表"), resetShortcut.Get().String()) })
 	})
 	hover := ui.NewSignal(false)
 	bar.OnHover(hover.Set).Hidden(func() bool { return !near.Get() && !hover.Get() })
@@ -1166,7 +1168,7 @@ func cornerButton(k palette, text, tip string, on bool) ui.Element {
 // right-clicked on the candles, NaN elsewhere. The items have IDs, as
 // Chosen matches by place and label without one, and the rows before
 // them come and go with the price and the layout.
-func (a *application) chartMenu(m *ui.Menu, price float64) {
+func (a *application) chartMenu(m *ui.Menu, price float64, x, y float32) {
 	st := &a.set.Chart
 	if d := a.drawingByID(a.menuDrawing); d != nil {
 		a.stackMenu(m, d.ID)
@@ -1177,9 +1179,16 @@ func (a *application) chartMenu(m *ui.Menu, price float64) {
 			a.copyText(a.priceText(a.symbol, price))
 		})
 	}
-	m.Item(lang.T("重置图表")).ID("reset").OnClick(func() {
+	resetKey := a.keyOf(cmdResetChart)
+	m.Item(lang.T("重置图表")).ID("reset").Shortcut(resetKey.Mods, resetKey.Key).OnClick(func() {
 		a.resetView()
 	})
+	if day, ok := a.intradayDayAt(x, y); ok {
+		cl := a.cell
+		m.Item(lang.T("打开当天分时图")).ID("intraday").OnClick(func() {
+			a.on(cl, func() { a.openIntradayDay(day, time.Time{}) })
+		})
+	}
 	m.Item(lang.T("对比品种…")).ID("compare").OnClick(func() {
 		a.openCompareSearch()
 	})
@@ -1248,11 +1257,14 @@ func (a *application) chartMenu(m *ui.Menu, price float64) {
 // resetView goes back to the newest bar at the default zoom, the prices
 // fitted, the panes' too.
 func (a *application) resetView() {
+	a.glide = glide{}
 	a.view, a.scale = view{spacing: defaultView().spacing, offset: a.home()}, prices{}
 	for _, pv := range a.paneViews {
 		pv.scale = prices{}
 	}
 	a.syncTime()
+	a.cell.repaintData()
+	a.publishUI()
 }
 
 func (a *application) chartTime() time.Time {
@@ -1265,11 +1277,10 @@ func (a *application) chartTime() time.Time {
 // chartInput pans on a drag and zooms on the wheel, around the pointer, a
 // mouse wheel's notches easing in (glide); a sideways swipe pans. Over the
 // price axis the wheel, and a drag up or down, scale the prices, which then
-// stay put, the chart dragging them up and down too, until a double click:
-// on the axis that only fits them to the bars again, on the chart it goes
-// back to the newest bar as well. On a chart of days a double click in a
-// day's column opens its minutes, and so does a click when the settings say
-// so. An indicator's pane is the same (paneInput), its prices scaled on
+// stay put, the chart dragging them up and down too, until an axis double
+// click fits them again. A plain double click in a pane toggles its temporary
+// maximization. On a chart of days a click opens its minutes when the settings
+// say so. An indicator's pane is the same (paneInput), its prices scaled on
 // their own; the time is the same for all panes.
 func (a *application) chartInput(ev ui.PointerEvent) bool {
 	bars, _ := a.displayBars()
@@ -1300,8 +1311,13 @@ func (a *application) chartInput(ev ui.PointerEvent) bool {
 			switch {
 			case onAxis:
 				a.scale = prices{}
-			case !a.openIntraday(ev.X, ev.Y, time.Time{}):
-				a.resetView()
+			case ev.Clicks != 2 || ev.Mods != 0 || a.tool != "" || a.creating != nil || ev.Y >= a.boxH-timeH:
+			case inMain:
+				a.togglePane(0)
+			default:
+				if pn, ok := a.paneAt(ev.Y); ok {
+					a.togglePane(paneTarget(a.indicators[pn.idx].ID))
+				}
 			}
 			return true
 		}
