@@ -445,7 +445,6 @@ var en = map[string]string{
 	"盈亏比 —":    "R:R —",
 	"止盈 %s":    "TP %s",
 	"止损 %s":    "SL %s",
-	"  数量 %s":  "  Qty %s",
 	"风险金额":     "Risk amount",
 	"打到止损时亏多少钱（按报价币计）": "What a stop loss costs, in the quote currency",
 	"风险":   "Risk",

@@ -297,6 +297,15 @@ func (a *application) drawStylePage(t *ui.Theme, k palette, d *drawing) {
 				}
 			}).Style(mygostyle.Width(110), mygostyle.MinWidth(110))
 		})
+		quantity := modelValue(a, func() string {
+			if q, ok := positionSize(d); ok {
+				return qtyText(q)
+			}
+			return ""
+		})
+		ui.Show(func() bool { return quantity.Get() != "" }, func() {
+			row("数量", func() { ui.Text(quantity.Get).Style(mygostyle.FontSize(13)) })
+		})
 		row("末尾数字", func() {
 			mode := map[bool]string{false: "", true: "points"}[d.Points]
 			a.dropdown("末尾数字格式", positionTailModes, mode, func(v string) {

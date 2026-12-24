@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"strconv"
 
 	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -66,6 +67,15 @@ func positionSize(d *drawing) (float64, bool) {
 	return riskMoney(d) / per, true
 }
 
+// qtyText is a quantity to about four digits.
+func qtyText(q float64) string {
+	d := 2
+	if q > 0 {
+		d = min(max(3-int(math.Floor(math.Log10(q))), 0), 8)
+	}
+	return strconv.FormatFloat(q, 'f', d, 64)
+}
+
 func isPosition(kind string) bool { return kind == "long" || kind == "short" }
 
 // position places d, a new box, entered at pt: the stop-loss a twentieth
@@ -111,6 +121,24 @@ func movePct(entry, v float64) string {
 	return fmt.Sprintf(" (%.2f%%)", math.Abs((v/entry-1)*100))
 }
 
+// moveText is the price v, how far it is from d's entry, and what the
+// position wins or loses there: in points, or in money once it has a size.
+func moveText(d *drawing, v float64, dec int) string {
+	entry := d.Pts[0].P
+	s := formatPrice(v, dec) + movePct(entry, v)
+	won := v - entry
+	if d.Kind == "short" {
+		won = -won
+	}
+	if d.Points {
+		return s + "  " + formatSigned(won, dec)
+	}
+	if qty, ok := positionSize(d); ok {
+		s += fmt.Sprintf("  %+.2f", won*qty)
+	}
+	return s
+}
+
 func ratioText(d *drawing) string {
 	if r, ok := riskReward(d); ok {
 		return lang.F("盈亏比 %.2f", r)
@@ -143,23 +171,6 @@ func (a *application) drawPosition(p *ui.Painter, plot ui.Rect, m mapper, k pale
 
 	entry := d.Pts[0].P
 	dec := a.chartDecimals(entry)
-	qty, sized := positionSize(d)
-	// move is a price, how far it is from the entry, and the trailing number:
-	// points from the entry, or what the position makes or loses there.
-	move := func(v float64) string {
-		s := formatPrice(v, dec)
-		s += movePct(entry, v)
-		if d.Points {
-			s += "  " + formatSigned(v-entry, dec)
-		} else if sized {
-			gain := (v - entry) * qty
-			if d.Kind == "short" {
-				gain = -gain
-			}
-			s += fmt.Sprintf("  %+.2f", gain)
-		}
-		return s
-	}
 	// tag puts text in a label of color c, centered at cx, its near edge at y
 	// and going up (above) or down.
 	cx := (l + r) / 2
@@ -175,8 +186,8 @@ func (a *application) drawPosition(p *ui.Painter, plot ui.Rect, m mapper, k pale
 		p.Fill(ui.Rect{X: cx - bw/2, Y: by, W: bw, H: bh}, c, 3)
 		p.RichText(cx-w/2, by+3, 0, sp)
 	}
-	tag(lang.F("止盈 %s", move(d.Pts[1].P)), profit, yt, yt < ye)
-	tag(lang.F("止损 %s", move(d.Pts[2].P)), loss, ys, ys < ye)
+	tag(lang.F("止盈 %s", moveText(d, d.Pts[1].P, dec)), profit, yt, yt < ye)
+	tag(lang.F("止损 %s", moveText(d, d.Pts[2].P, dec)), loss, ys, ys < ye)
 	text := lang.F("入场 %s", formatPrice(entry, dec)) + "  " + ratioText(d)
 	sp := span(text, positionLabelSize, k.onLabel, positionLabelWeight)
 	w, h := paintTextSize(p, 0, sp)

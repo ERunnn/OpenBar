@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -142,6 +143,11 @@ func TestPositionSize(t *testing.T) {
 	d.Pts[2].P = 100
 	if _, ok := positionSize(&d); ok {
 		t.Fatal("sized without a stop-loss")
+	}
+	for q, want := range map[float64]string{0.024: "0.02400", 12.3: "12.30", 1234.6: "1235", 2: "2.000"} {
+		if got := qtyText(q); got != want {
+			t.Errorf("qtyText(%v) = %q, want %q", q, got, want)
+		}
 	}
 }
 
@@ -353,5 +359,21 @@ func TestPositionTailNumberOption(t *testing.T) {
 	click(t, tt, "确认")
 	if !drawings(a)[0].Points {
 		t.Fatal("确认 did not keep Points")
+	}
+}
+
+// A short wins as the price falls: its take-profit reads as a gain in points
+// as it does in money, and its stop-loss as a loss.
+func TestPositionMoveTextFollowsSide(t *testing.T) {
+	short := drawing{Kind: "short", Pts: []point{{P: 100}, {P: 90}, {P: 105}, {P: 100}}}
+	long := drawing{Kind: "long", Pts: []point{{P: 100}, {P: 110}, {P: 95}, {P: 100}}}
+	for _, d := range []drawing{short, long} {
+		for _, points := range []bool{false, true} {
+			d.Points = points
+			win, loss := moveText(&d, d.Pts[1].P, 2), moveText(&d, d.Pts[2].P, 2)
+			if !strings.Contains(win, "  +") || strings.Contains(loss, "  +") {
+				t.Errorf("%s points=%v: take-profit %q, stop-loss %q", d.Kind, points, win, loss)
+			}
+		}
 	}
 }
