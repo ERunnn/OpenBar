@@ -301,16 +301,106 @@ func (l *liner) to(x, y float32) {
 	l.x, l.y = x, y
 }
 
-// flush strokes the piece drawn so far, if it shows.
+// flush strokes the piece drawn so far, if it shows. A line one device pixel
+// wide goes down as whole pixels along it, crisp as axisLine draws across or
+// down, rather than as an antialiased stroke that spreads over two pixels.
 func (l *liner) flush() {
 	if len(l.pts) == 0 {
 		return
 	}
 	v, m := l.p.Visible(), l.w/2+1
 	if l.x1+m >= v.X && l.x0-m <= v.X+v.W && l.y1+m >= v.Y && l.y0-m <= v.Y+v.H {
-		l.p.StrokePolyline(l.pts, l.w, l.c)
+		if max(float32(math.Floor(float64(l.w*l.p.Scale()))), 1) == 1 {
+			l.pixels()
+		} else {
+			l.p.StrokePolyline(l.pts, l.w, l.c)
+		}
 	}
 	l.pts, l.open = l.pts[:0], false
+}
+
+// pixels strokes the piece in the whole device pixels along it: runs of
+// pixels on one row or column go as one rectangle, so a shallow line takes
+// few.
+func (l *liner) pixels() {
+	start := -1
+	for i := 0; i <= len(l.pts); i++ {
+		if i < len(l.pts) && !math.IsNaN(float64(l.pts[i][0])) && !math.IsNaN(float64(l.pts[i][1])) {
+			if start < 0 {
+				start = i
+			}
+			continue
+		}
+		if start >= 0 {
+			for j := start + 1; j < i; j++ {
+				pixelLine(l.p, l.pts[j-1][0], l.pts[j-1][1], l.pts[j][0], l.pts[j][1], l.c, j > start+1)
+			}
+		}
+		start = -1
+	}
+}
+
+// pixelLine draws the one-device-pixel line from x0, y0 to x1, y1 as the
+// pixels it passes through, a step at a time, without antialiasing: its
+// edges stay on the pixel grid at any angle. With skip set, the pixel at
+// its start is left out, already drawn by the segment before it.
+func pixelLine(p *ui.Painter, x0, y0, x1, y1 float32, c mygostyle.Color, skip bool) {
+	s := p.Scale()
+	px := 1 / s
+	ix, iy := int(math.Floor(float64(x0*s))), int(math.Floor(float64(y0*s)))
+	ex, ey := int(math.Floor(float64(x1*s))), int(math.Floor(float64(y1*s)))
+	dx, dy := ex-ix, ey-iy
+	sx, sy := 1, 1
+	if dx < 0 {
+		dx, sx = -dx, -1
+	}
+	if dy < 0 {
+		dy, sy = -dy, -1
+	}
+	err, across := dx-dy, dx >= dy
+	rx, ry, rl := 0, 0, 0 // the run of pixels on one row or column
+	flush := func() {
+		if rl == 0 {
+			return
+		}
+		if across {
+			lo := min(rx, rx+(rl-1)*sx)
+			p.Fill(ui.Rect{X: float32(lo) * px, Y: float32(ry) * px, W: float32(rl) * px, H: px}, c, 0)
+		} else {
+			lo := min(ry, ry+(rl-1)*sy)
+			p.Fill(ui.Rect{X: float32(rx) * px, Y: float32(lo) * px, W: px, H: float32(rl) * px}, c, 0)
+		}
+		rl = 0
+	}
+	for {
+		if !skip {
+			switch {
+			case rl == 0:
+				rx, ry, rl = ix, iy, 1
+			case across && iy == ry && ix == rx+sx*rl:
+				rl++
+			case !across && ix == rx && iy == ry+sy*rl:
+				rl++
+			default:
+				flush()
+				rx, ry, rl = ix, iy, 1
+			}
+		}
+		skip = false
+		if ix == ex && iy == ey {
+			break
+		}
+		e2 := 2 * err
+		if e2 > -dy {
+			err -= dy
+			ix += sx
+		}
+		if e2 < dx {
+			err += dx
+			iy += sy
+		}
+	}
+	flush()
 }
 
 // fillPieces fills between top and bottom over bars i0 to i1, at x from

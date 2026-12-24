@@ -219,6 +219,81 @@ func TestAxisLineThickness(t *testing.T) {
 	}
 }
 
+// A diagonal line one device pixel wide is drawn as the whole pixels along
+// it, at any angle: its pixels are its color alone, with no antialiased half
+// tones, and one pixel thick on every column or row it crosses.
+func TestDiagonalLineIsOnePixelThick(t *testing.T) {
+	c := s.Hex("#2962ff")
+	for _, scale := range []float32{1, 1.25, 1.5} {
+		for _, tc := range []struct {
+			name   string
+			x0, y0 float32
+			x1, y1 float32
+			byX    bool
+		}{
+			{"shallow", 10, 15, 190, 45, true},
+			{"diagonal", 10, 10, 70, 70, true},
+			{"steep", 150, 10, 180, 70, false},
+		} {
+			t.Run(fmt.Sprintf("%s/%gx", tc.name, scale), func(t *testing.T) {
+				tt := ui.NewTester(func() {
+					ui.Box().Style(s.Width(200), s.Height(80)).Draw(func(p *ui.Painter, r ui.Rect) {
+						p.Fill(r, s.Hex("#000000"), 0)
+						strokeLine(p, r.X+tc.x0, r.Y+tc.y0, r.X+tc.x1, r.Y+tc.y1, 1, c, lineSolid)
+					})
+				}, 200, 80)
+				t.Cleanup(tt.Close)
+				tt.SetScale(scale)
+				tt.Frame()
+				img := tt.Image()
+				hit := func(x, y int) bool {
+					col := img.RGBAAt(x, y)
+					return col.R == c.R && col.G == c.G && col.B == c.B
+				}
+				b := img.Bounds()
+				for y := b.Min.Y; y < b.Max.Y; y++ {
+					for x := b.Min.X; x < b.Max.X; x++ {
+						col := img.RGBAAt(x, y)
+						if col.R == 0 && col.G == 0 && col.B == 0 || hit(x, y) {
+							continue
+						}
+						t.Fatalf("blended pixel at %d,%d: %+v", x, y, col)
+					}
+				}
+				// Every column (or row) between the ends holds exactly one
+				// pixel of the line.
+				if tc.byX {
+					x0, x1 := int(tc.x0*scale), int(tc.x1*scale)
+					for x := x0; x <= x1; x++ {
+						n := 0
+						for y := b.Min.Y; y < b.Max.Y; y++ {
+							if hit(x, y) {
+								n++
+							}
+						}
+						if n != 1 {
+							t.Fatalf("column %d holds %d pixels of the line, want 1", x, n)
+						}
+					}
+				} else {
+					y0, y1 := int(tc.y0*scale), int(tc.y1*scale)
+					for y := y0; y <= y1; y++ {
+						n := 0
+						for x := b.Min.X; x < b.Max.X; x++ {
+							if hit(x, y) {
+								n++
+							}
+						}
+						if n != 1 {
+							t.Fatalf("row %d holds %d pixels of the line, want 1", y, n)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
 // A dashed line has gaps where a solid one has none.
 func TestDashedLine(t *testing.T) {
 	c := s.Hex("#2962ff")

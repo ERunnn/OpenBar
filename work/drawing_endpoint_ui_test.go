@@ -32,7 +32,7 @@ func TestDrawingEndpointGlyph(t *testing.T) {
 						x = 6
 					}
 					for _, y := range []float32{4, 10} {
-						r := ui.Rect{X: x * scale, Y: y * scale, W: 2 * scale, H: 2 * scale}
+						r := ui.Rect{X: x * scale, Y: y * scale, W: 3 * scale, H: 3 * scale}
 						n := countPixels(tt.Image(), r, func(c color.RGBA) bool { return c.R > 80 && c.G > 80 && c.B > 80 })
 						if (n > 0) != arrow {
 							t.Fatalf("glyph wing at y=%g: %d pixels, want arrow %t", y, n, arrow)
