@@ -1450,6 +1450,17 @@ func (a *application) indicatorStylePage(t *ui.Theme, k palette, kind *indKind, 
 			}
 		}
 	}
+	if sc != nil && sc.IsStrategy {
+		objects++
+		section(t, "成交标记")
+		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.MinHeight(40), mygostyle.Align(mygostyle.Center)).Children(func() {
+			on := ui.NewSignal(!ind.itemHidden(orderLabelsKey))
+			ui.Checkbox(on, lang.T("订单标签")).OnChange(func() {
+				ind.setItemHidden(orderLabelsKey, !on.Peek())
+				a.cell.repaintData()
+			}).Key("ind-" + id + "-orders").Tooltip(lang.T("在开平仓标记旁写出订单的 comment，没有就写订单 id"))
+		})
+	}
 	if shown+shapes+objects == 0 {
 		indicatorNote(t, "此指标没有可调样式。")
 	}

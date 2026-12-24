@@ -348,13 +348,14 @@ func (a *application) drawScript(cv canvas, ind *indicator, k *indKind, s *serie
 		drawTables(cv, ind, s.drawingObjects().tables)
 	}
 	if vm.Strategy != nil && cv.main {
-		a.drawStrategyTrades(cv, s, vm.Strategy)
+		a.drawStrategyTrades(cv, ind, s, vm.Strategy)
 	}
 }
 
 // drawStrategyTrades draws Pine strategy trade execution triangles, exit
-// markers, dotted trade connecting lines, and the active open position line.
-func (a *application) drawStrategyTrades(cv canvas, s *series, res *pine.StrategyResult) {
+// markers, the orders' names by them, dotted trade connecting lines, and the
+// active open position line.
+func (a *application) drawStrategyTrades(cv canvas, ind *indicator, s *series, res *pine.StrategyResult) {
 	if res == nil || (len(res.Trades) == 0 && res.PosSide == 0) {
 		return
 	}
@@ -382,22 +383,25 @@ func (a *application) drawStrategyTrades(cv canvas, s *series, res *pine.Strateg
 			xx, xy := cv.mid(cv.x(tr.ExitBar)), cv.mid(cv.y(tr.Exit))
 			strokeLine(p, ex, ey, xx, xy, max(cv.px, 1.25), connCol.Alpha(0.55), lineDotted)
 		}
-		if tr.EntryBar >= cv.from && tr.EntryBar <= cv.to {
-			ex := cv.mid(cv.x(tr.EntryBar))
-			if tr.Side > 0 {
-				tip := min(cv.y(barLow(s, tr.EntryBar))+4, r.Y+r.H-11)
-				replayTriangle(p, ex, tip, true, k.up, halo)
-			} else {
-				tip := max(cv.y(barHigh(s, tr.EntryBar))-4, r.Y+11)
-				replayTriangle(p, ex, tip, false, k.down, halo)
-			}
-		}
 		if tr.ExitBar >= cv.from && tr.ExitBar <= cv.to {
 			xx, xy := cv.mid(cv.x(tr.ExitBar)), cv.mid(cv.y(tr.Exit))
 			if xy >= r.Y-4 && xy <= r.Y+r.H+4 {
 				drawDiamond(xx, xy, connCol)
 			}
 		}
+	}
+	stacks := orderStacks(res.Signals, cv.from, cv.to)
+	for _, o := range stacks {
+		switch ex := cv.mid(cv.x(o.bar)); {
+		case !o.entry:
+		case o.below:
+			replayTriangle(p, ex, min(cv.y(barLow(s, o.bar))+4, r.Y+r.H-11), true, k.up, halo)
+		default:
+			replayTriangle(p, ex, max(cv.y(barHigh(s, o.bar))-4, r.Y+11), false, k.down, halo)
+		}
+	}
+	if !ind.itemHidden(orderLabelsKey) {
+		drawOrderLabels(cv, s, stacks, bg)
 	}
 
 	if res.PosSide == 0 {
@@ -408,16 +412,6 @@ func (a *application) drawStrategyTrades(cv canvas, s *series, res *pine.Strateg
 	if res.PosSide < 0 {
 		posCol = k.down
 		sideLabel = lang.T("空")
-	}
-	if res.PosEntryBar >= cv.from && res.PosEntryBar <= cv.to {
-		ex := cv.mid(cv.x(res.PosEntryBar))
-		if res.PosSide > 0 {
-			tip := min(cv.y(barLow(s, res.PosEntryBar))+4, r.Y+r.H-11)
-			replayTriangle(p, ex, tip, true, k.up, halo)
-		} else {
-			tip := max(cv.y(barHigh(s, res.PosEntryBar))-4, r.Y+11)
-			replayTriangle(p, ex, tip, false, k.down, halo)
-		}
 	}
 	ey := cv.mid(cv.y(res.PosAvgPrice))
 	if ey >= r.Y && ey <= r.Y+r.H {
