@@ -147,13 +147,15 @@ func (a *application) takeBundle(b configBundle, s settings) error {
 			}
 		}
 	}
+	a.closeWindows()
+	a.enter(a.mainWindow())
 	for _, c := range a.allCells() { // the tabs not shown keep their feeds too
 		a.on(c, a.park)
 	}
 	a.set = machineOwn(s, a.set)
 	a.twelve.Key = a.set.TwelveData.key() // this machine's key, used as the bundle prefers
 	// A bundle holds the one chart area: its charts are the one tab.
-	a.set.Tab, a.set.Tabs = 0, nil
+	a.set.Tab, a.set.Tabs, a.set.Windows = 0, nil, nil
 	a.set.Tabs = tabsOf(a.set)
 	applyTheme(a.set.Chart.Theme)
 	a.cells = nil

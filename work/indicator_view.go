@@ -555,20 +555,28 @@ var movingPanel *struct {
 	size   ui.Reader[ui.Size]
 }
 
+// popupKey is a popup of a window: the toolbar's, say, is in each. A nil
+// window is a panel's.
+type popupKey struct {
+	open   *bool
+	window *chartWindow
+}
+
 func (a *application) popup(open *bool) *ui.Signal[bool] {
 	if a.popupSignals == nil {
-		a.popupSignals = make(map[*bool]*ui.Signal[bool])
+		a.popupSignals = make(map[popupKey]*ui.Signal[bool])
 	}
-	s := ui.NewSignal(*open)
-	a.popupSignals[open] = s
+	key := popupKey{open, a.readerWindow()}
+	s := ui.NewSignal(*open && (key.window == nil || key.window == a.front))
+	a.popupSignals[key] = s
 	ui.Watch(s.Get, func(v, _ bool) {
-		if a.popupSignals[open] == s {
+		if a.popupSignals[key] == s {
 			*open = v
 		}
 	})
 	ui.OnCleanup(func() {
-		if a.popupSignals[open] == s {
-			delete(a.popupSignals, open)
+		if a.popupSignals[key] == s {
+			delete(a.popupSignals, key)
 		}
 	})
 	return s
@@ -576,8 +584,10 @@ func (a *application) popup(open *bool) *ui.Signal[bool] {
 
 func (a *application) setPopup(open *bool, value bool) {
 	*open = value
-	if s := a.popupSignals[open]; s != nil {
-		s.Set(value)
+	for _, w := range []*chartWindow{a.front, nil} {
+		if s := a.popupSignals[popupKey{open, w}]; s != nil {
+			s.Set(value)
+		}
 	}
 }
 

@@ -269,7 +269,11 @@ func realChartSymbol(cfg trading.Config, chart string) (string, error) {
 	return native, nil
 }
 
-func (a *application) realIdentity() (realIdentity, error) {
+func (a *application) realIdentity() (id realIdentity, err error) {
+	if a.chartWindow != a.mainWindow() {
+		a.in(a.mainWindow(), func() { id, err = a.realIdentity() })
+		return id, err
+	}
 	cfg, ok := a.defaultTradingProfile()
 	if !ok {
 		return realIdentity{}, errors.New(lang.T("请先配置并选择默认交易账户"))

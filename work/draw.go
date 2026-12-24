@@ -632,9 +632,9 @@ func (a *application) installChartLayer(c *cell, state *chartRenderState) {
 		})
 		// Some previews and background feeds publish without bumping dataRevision.
 		if a.uiReaders == nil {
-			a.uiReaders = make(map[any]func())
+			a.uiReaders = make(map[any]uiReader)
 		}
-		a.uiReaders[state] = func() {
+		a.uiReaders[state] = uiReader{a.readerWindow(), func() {
 			if !owner.Valid() {
 				delete(a.uiReaders, state)
 				if chartRenderStates[c] == state {
@@ -643,7 +643,7 @@ func (a *application) installChartLayer(c *cell, state *chartRenderState) {
 				return
 			}
 			state.model++
-		}
+		}}
 		owner.DrawOver(func(p *ui.Painter, r ui.Rect) {
 			if !state.active || len(state.overlay.mapper.bars) == 0 {
 				return

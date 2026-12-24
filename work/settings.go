@@ -30,8 +30,10 @@ type settings struct {
 	// Tabs are the chart area's tabs, each a layout with its charts, and Tab
 	// is the one shown: the fields above are that one's. A file from before
 	// the tabs has none, and the fields above make the one tab.
-	Tabs       []tabSettings `json:",omitempty"`
-	Tab        int           `json:",omitzero"`
+	Tabs []tabSettings `json:",omitempty"`
+	Tab  int           `json:",omitzero"`
+	// Windows are the windows of charts open beside the main one.
+	Windows    []windowSettings `json:",omitempty"`
 	Watch      []string
 	Chart      style
 	Drawings   map[string][]drawing // by market
@@ -451,6 +453,7 @@ func parseSettings(data []byte) settings {
 	s.Paper.Acct.fix()
 	fixKept(&s)
 	fixTabs(&s)
+	fixWindows(&s)
 	return s
 }
 

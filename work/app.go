@@ -44,39 +44,42 @@ const (
 // application is the window's state. Everything here belongs to the main
 // thread: background work hands its results over with post.
 type application struct {
-	chartContext *ui.Context
-	bin          market.Binance
-	yahoo        market.Yahoo      // CME futures and US stocks
-	tv           market.TVScan     // the market map's boards and logos
-	east         market.Eastmoney  // the search by Chinese names
-	oanda        market.Oanda      // OANDA's account: forex, metals and CFDs
-	bq           market.Biquote    // biquote.io: forex, metals and CFDs, and coins
-	tq           *market.TqSdk     // China's futures, with a 快期 account
-	twelve       market.TwelveData // the pairs and the late markets, with the user's key in use
-	dps          market.PSX        // Pakistan's shares and indices, from the PSX's Data Portal
-	iss          market.MOEX       // Russia's shares and indices, from the Moscow Exchange's ISS
-	tdw          market.Tadawul    // the Saudi Exchange's shares and TASI, from CNBC
-	postModel    func(func())      // dispatch on the main thread without requesting a window frame
-	post         func(func())      // runs fn on the main thread
-	spawn        func(func())      // starts background work; the tests drop it
-	file         string
-	set          settings
+	bin       market.Binance
+	yahoo     market.Yahoo      // CME futures and US stocks
+	tv        market.TVScan     // the market map's boards and logos
+	east      market.Eastmoney  // the search by Chinese names
+	oanda     market.Oanda      // OANDA's account: forex, metals and CFDs
+	bq        market.Biquote    // biquote.io: forex, metals and CFDs, and coins
+	tq        *market.TqSdk     // China's futures, with a 快期 account
+	twelve    market.TwelveData // the pairs and the late markets, with the user's key in use
+	dps       market.PSX        // Pakistan's shares and indices, from the PSX's Data Portal
+	iss       market.MOEX       // Russia's shares and indices, from the Moscow Exchange's ISS
+	tdw       market.Tadawul    // the Saudi Exchange's shares and TASI, from CNBC
+	postModel func(func())      // dispatch on the main thread without requesting a window frame
+	post      func(func())      // runs fn on the main thread
+	spawn     func(func())      // starts background work; the tests drop it
+	file      string
+	set       settings
 	// saveErr is why the settings last failed to save, "" once they do;
 	// while it is not, the chart says so and saving is tried again.
 	saveErr   string
 	saveRetry bool
 
-	// The layout's charts, cells holding them all, those it hides too (as
-	// TradingView keeps them, for a layout with more), and the one the
-	// toolbar acts on. cell is the one being built, drawn or handled.
+	// The windows of charts, the main one first, the one last used and the
+	// one being built, drawn or handled; cell is that one's chart. See
+	// windows.go.
+	*chartWindow
+	windows  []*chartWindow
+	front    *chartWindow
+	panels   []*panelWindow
+	openOS   func(osWindowOptions) osWindow // nil in tests, which render the windows themselves
+	nested   int                            // how many calls of in are running
+	linking  bool                           // the linked windows are taking a market
+	quitting bool                           // the windows close with the app: kept for the next start
 	*cell
-	cells       []*cell
-	active      int
-	maxed       int                      // the chart maximized, -1 for none
 	feeds       map[string]*sharedFeed   // by feedKey
 	compareFeed func(string) market.Feed // optional feed override for compare tests
 	cross       crossPoint               // where the crosshair is, this frame
-	splitHeld   string                   // the line between charts being dragged
 	layoutMenu  bool                     // the layout menu is open
 	tabMenu     bool                     // the menu a new tab starts from is open
 	tabMiddle   int                      // 1 + the tab the middle button went down on, 0 for none
@@ -99,9 +102,7 @@ type application struct {
 	symSearch, symShown, symSearchCompare bool
 	exMenu                                bool    // the symbol search's menu of exchanges is open
 	winW                                  float32 // the window's width in the content's DIPs, as the last frame had it
-	bar                                   barFit  // how much the top bar folds to fit
 	watchBand                             ui.Rect // the watchlist's band under the charts, as the last frame had it
-	area                                  ui.Rect // the charts' area in the window, as the last frame had it
 	clock                                 int64   // Binance's clock minus this machine's, ms
 
 	// The watchlist and the search.
@@ -164,10 +165,9 @@ type application struct {
 	allFetch, perpFetch, othersFetch func(context.Context) ([]market.Ticker, error)
 	searchGen                        int // grows as what the search looks through changes
 	watchRevision                    *ui.Signal[int]
-	popupSignals                     map[*bool]*ui.Signal[bool]
-	uiReaders                        map[any]func()
+	popupSignals                     map[popupKey]*ui.Signal[bool]
+	uiReaders                        map[any]uiReader
 	foldSignal                       *ui.Signal[int]
-	legendLayout                     *ui.Signal[int]
 	found                            foundCache
 	dayOpens                         map[string]dayOpen  // Binance's markets' prices as the day began, by symbol
 	ext                              map[string]extState // US stocks' pre-market and after-hours prices, by symbol
@@ -299,8 +299,7 @@ type application struct {
 	symTab  int
 	opening bool
 
-	intra    *intraday // the days' minutes, double-clicked open; nil closed
-	onCharts bool      // the pointer is over the charts, no dialog on top of them
+	intra *intraday // the days' minutes, double-clicked open; nil closed
 	// menuDrawing is the drawing right-clicked, 0 for none: the menu puts it
 	// over or under the others and the candles.
 	menuDrawing int64
@@ -479,12 +478,20 @@ func newApplication(set settings, file string, bin market.Binance, post func(fun
 		}
 		a.tabs = append(a.tabs, t)
 	}
-	a.cells = a.tabs[set.Tab].cells
+	cells := a.tabs[set.Tab].cells
+	a.chartWindow = &chartWindow{cells: cells, active: min(max(set.Active, 0), len(cells)-1), maxed: -1}
+	a.windows, a.front = []*chartWindow{a.chartWindow}, a.chartWindow
+	for _, ws := range set.Windows {
+		var cells []*cell
+		for _, cs := range ws.Charts {
+			cells = append(cells, newCell(cloneChart(cs), set.Chart))
+		}
+		a.windows = append(a.windows, windowFrom(ws, cells))
+	}
 	a.symTab = -1
-	a.active, a.maxed = min(max(set.Active, 0), len(a.cells)-1), -1
 	a.cell = a.activeCell()
 	a.restoreAutoRuns()
-	a.post = func(fn func()) { post(func() { fn(); a.publishUI() }) }
+	a.post = func(fn func()) { post(func() { a.in(a.mainWindow(), fn); a.publishUI() }) }
 	return a
 }
 
@@ -516,7 +523,16 @@ func (a *application) start() {
 	if a.set.Tab >= 0 && a.set.Tab < len(a.tabs) {
 		a.openTab(a.tabs[a.set.Tab])
 	}
+	for _, w := range a.windows[1:] {
+		a.in(w, func() {
+			for _, c := range a.cells[:a.shownCells()] {
+				a.on(c, func() { a.open(c.symbol, c.interval) })
+			}
+		})
+		a.showWindow(w)
+	}
 	a.opening = false
+	a.syncPanels()
 	a.openHiddenTabs()
 	a.watchQuotes()
 	a.loadAll()
@@ -615,6 +631,10 @@ func (a *application) shutdown() {
 
 // refreshQuoteContext follows the markets whose session opens or extended prices are shown.
 func (a *application) refreshQuoteContext() {
+	if a.chartWindow != a.mainWindow() {
+		a.in(a.mainWindow(), a.refreshQuoteContext)
+		return
+	}
 	sym := a.activeCell().symbol
 	syms := append(append(a.watchedSymbols(), sym), a.tabSymbols()...)
 	day := a.dayStart(time.Now())
@@ -643,10 +663,11 @@ func (a *application) save() {
 	a.syncIndicatorAlerts()
 	if a.chartContext != nil {
 		a.refreshQuoteContext()
-		a.on(a.activeCell(), a.strategySignalHook)
+		a.in(a.mainWindow(), func() { a.on(a.activeCell(), a.strategySignalHook) })
 		a.syncBooks()
 		a.syncLiqs()
-		for _, cl := range a.cells {
+		a.syncPanels()
+		for _, cl := range a.windowCells() {
 			if cl.chartEl.Valid() {
 				a.on(cl, a.syncChart)
 				cl.legendRevision.Set(cl.legendRevision.Peek() + 1)
@@ -677,9 +698,17 @@ func (a *application) save() {
 }
 
 // current are the settings to keep, the charts' as they are.
-func (a *application) current() settings {
+func (a *application) current() (s settings) {
+	if a.chartWindow != a.mainWindow() { // the settings' own fields are the main window's
+		a.in(a.mainWindow(), func() { s = a.current() })
+		return s
+	}
 	if a.opening {
 		return a.set
+	}
+	a.set.Windows = nil
+	for _, w := range a.windows[1:] {
+		a.set.Windows = append(a.set.Windows, a.savedWindow(w))
 	}
 	a.set.Charts = make([]chartSettings, len(a.cells))
 	for i, c := range a.cells {
@@ -690,30 +719,40 @@ func (a *application) current() settings {
 	a.captureAutoRuns()
 	a.rememberRealStops()
 	a.rememberRealSize()
-	s := a.set
+	s = a.set
 	if a.editing {
 		s.Chart = a.before
 		s.AShareSource = a.ashareBefore
 		s.AIScripts = a.aiScriptsBefore
 	}
-	if a.indEditing {
-		s.Charts = slices.Clone(s.Charts)
-		inds := slices.Clone(s.Charts[s.Active].Indicators)
-		for i, ind := range inds {
-			if ind.ID == a.indEdit {
-				inds[i] = cloneIndicator(a.indBefore)
-				break
-			}
-		}
-		s.Charts[s.Active].Indicators = inds
+	if i := slices.Index(a.windows, a.front) - 1; a.indEditing && i >= 0 {
+		s.Windows = slices.Clone(s.Windows)
+		s.Windows[i].Charts = a.chartsBeforeEdit(s.Windows[i].Charts, s.Windows[i].Active)
+	} else if a.indEditing {
+		s.Charts = a.chartsBeforeEdit(s.Charts, s.Active)
 		s.Tabs = slices.Clone(s.Tabs)
 		s.Tabs[s.Tab].Charts = s.Charts
 	}
 	if a.drawEditing {
 		s.Drawings = maps.Clone(s.Drawings)
-		s.Drawings[a.symbol] = cloneDrawings(a.drawBefore)
+		s.Drawings[a.front.cells[a.front.active].symbol] = cloneDrawings(a.drawBefore)
 	}
 	return s
+}
+
+// chartsBeforeEdit is charts with the indicator being edited, on the chart
+// active, as it was before.
+func (a *application) chartsBeforeEdit(charts []chartSettings, active int) []chartSettings {
+	charts = slices.Clone(charts)
+	inds := slices.Clone(charts[active].Indicators)
+	for i, ind := range inds {
+		if ind.ID == a.indEdit {
+			inds[i] = cloneIndicator(a.indBefore)
+			break
+		}
+	}
+	charts[active].Indicators = inds
+	return charts
 }
 
 // open shows sym in bars of iv, keeping the zoom; the bars come from the
@@ -753,7 +792,7 @@ func (a *application) open(sym, iv string) {
 		a.save()
 	}
 	a.loadCompares()
-	if a.cell == a.activeCell() {
+	if a.trades() {
 		a.syncOrderBook()
 		a.syncGEX()
 	}
@@ -895,7 +934,7 @@ func (a *application) feed(ctx context.Context, f *sharedFeed, feed market.Feed,
 			a.feedPage, a.bars, a.atStart = page, page.bars, len(initialBars) < firstPageBars
 			a.resumeReplay()
 			a.historyChanged()
-			if a.cell == a.activeCell() {
+			if a.trades() {
 				a.strategySignalHook()
 			}
 		})
@@ -931,7 +970,7 @@ func (a *application) feed(ctx context.Context, f *sharedFeed, feed market.Feed,
 				var liveBars []market.Bar
 				a.each(f, func() {
 					a.stream = live
-					if a.cell == a.activeCell() {
+					if a.trades() {
 						a.strategySignalHook()
 					}
 					liveBars = a.live()
@@ -988,7 +1027,7 @@ func (a *application) refreshPreview(f *sharedFeed, bars []market.Bar, sym, iv s
 	a.each(f, func() {
 		a.err, a.loading = "", false
 		a.historyChanged()
-		if a.cell == a.activeCell() {
+		if a.trades() {
 			at := a.autoState()
 			live, _ := a.displayBarsOf(a.live())
 			closed, _, _ := a.closedBarTimesOf(live)
@@ -1065,7 +1104,7 @@ func (a *application) receiveBars(f *sharedFeed, got []market.Bar, refetch bool)
 					a.scrollAfterMerge(p.added, bricks[c])
 				}
 			}
-			if a.set.Chart.Type == "renko" && c.view.offset < 0 && !slices.Contains(a.cells, c) {
+			if a.set.Chart.Type == "renko" && c.view.offset < 0 && !slices.Contains(a.windowCells(), c) {
 				c.dispCache = displayBarCache{}
 			}
 		})

@@ -80,7 +80,7 @@ type style struct {
 	LockEdges bool `json:",omitempty"`
 	// Watchlist is where the search and the watchlist go: "" in a column
 	// right of the charts, "bottom" in a band under them WatchH high,
-	// "hidden" nowhere.
+	// "window" in one of its own, "hidden" nowhere.
 	Watchlist string
 	WatchH    float64
 	// WatchW is the column's width on the right, dragged by its left edge;
@@ -151,7 +151,7 @@ func (st *style) fix() {
 		st.BreakWidth = d.BreakWidth
 	}
 	switch st.Watchlist {
-	case "", "bottom", "hidden":
+	case "", "bottom", "window", "hidden":
 	default:
 		st.Watchlist = ""
 	}
@@ -388,7 +388,7 @@ var (
 	lastPrices  = []option{{"", "价格标签和价格线"}, {"value", "只显示价格标签"}, {"line", "只显示价格线"}, {"none", "隐藏"}}
 	clocks      = []option{{"", "24 小时"}, {"12", "12 小时"}}
 	themes      = []option{{"", "跟随系统"}, {"light", "浅色"}, {"dark", "深色"}}
-	watchPlaces = []option{{"", "放在图表右边"}, {"bottom", "放在图表下方"}, {"hidden", "隐藏"}}
+	watchPlaces = []option{{"", "放在图表右边"}, {"bottom", "放在图表下方"}, {"window", "独立窗口"}, {"hidden", "隐藏"}}
 	crossStyles = []option{{"", "虚线"}, {"dotted", "点线"}, {"solid", "实线"}}
 	lineWidths  = []option{{"1", "1 像素"}, {"2", "2 像素"}, {"3", "3 像素"}, {"4", "4 像素"}}
 	textSizes   = []option{{"10", "10"}, {"11", "11"}, {"12", "12"}, {"13", "13"}, {"14", "14"}, {"15", "15"}, {"16", "16"}}
