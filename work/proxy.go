@@ -185,6 +185,7 @@ func proxyErrText(err error) string {
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
 		return lang.T("连接超时：10 秒内没有回应")
 	case strings.Contains(text, "first record does not look like a TLS handshake"),
+		strings.Contains(text, "proxyconnect") && (strings.Contains(text, "reset by peer") || strings.HasSuffix(text, "EOF")),
 		strings.Contains(text, "malformed HTTP response"),
 		strings.Contains(text, "unexpected protocol version"):
 		return lang.T("代理类型不对：换成 HTTP 或 SOCKS5 再试")
