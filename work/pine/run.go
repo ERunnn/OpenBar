@@ -254,6 +254,10 @@ type Env struct {
 	Loc        *time.Location
 	DayOf      func(t int64) int64 // which trading day the bar opening at t is in
 	LastClosed bool                // whether the newest bar is complete
+	// TradeFrom is the bar a strategy starts trading on. Those before it
+	// only warm its indicators up: no order is taken on them and the result
+	// does not count them.
+	TradeFrom int
 	// Security gives request.security the bars of sym (as OpenBar names
 	// it) at tf (as Pine writes it) when the chart's cannot: another
 	// market's, or a shorter bar size's. ErrSecurityPending while they load;
@@ -368,7 +372,7 @@ func (m *Machine) samePrefix(bars []market.Bar, env Env) bool {
 	if m.parent != nil || m.n < 2 || len(bars) < m.n || bars[m.n-1].T != m.lastTime {
 		return false
 	}
-	if m.env.Ticker != env.Ticker || m.env.IntervalMs != env.IntervalMs || m.env.Period != env.Period || m.env.Loc != env.Loc || math.Float64bits(m.env.Tick) != math.Float64bits(env.Tick) {
+	if m.env.TradeFrom != env.TradeFrom || m.env.Ticker != env.Ticker || m.env.IntervalMs != env.IntervalMs || m.env.Period != env.Period || m.env.Loc != env.Loc || math.Float64bits(m.env.Tick) != math.Float64bits(env.Tick) {
 		return false
 	}
 	return m.prefix.matches(bars[:m.n-1]) && (!m.usedDay || m.sameCalendar(env))
@@ -667,7 +671,11 @@ func (s *Script) Run(m *Machine, bars []market.Bar, inputs []float64, from int, 
 			b[i&m.masks[j]] = m.regs[j]
 		}
 		if m.strat != nil {
-			m.strat.afterBar(i, bars[i], m.tick())
+			if i < env.TradeFrom {
+				m.strat.idleBar(i)
+			} else {
+				m.strat.afterBar(i, bars[i], m.tick())
+			}
 		}
 		if s.arrays || s.points || s.udts {
 			m.sweep()
