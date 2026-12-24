@@ -44,9 +44,9 @@ func firstBarAt(bars []market.Bar, ms int64) int {
 
 // strategyFill is worked out anew from the chart each time it is asked, so a
 // market or interval switched to under the report is filled in its turn, and
-// a closed report stops asking.
+// a closed report stops asking. The report is of the front window's chart.
 func (a *application) strategyFill() strategyFill {
-	if !a.stratOpen || !a.stratRange.chosen || a.cell != a.activeCell() || len(a.bars) == 0 ||
+	if !a.stratOpen || !a.stratRange.chosen || a.chartWindow != a.front || a.cell != a.activeCell() || len(a.bars) == 0 ||
 		!slices.ContainsFunc(a.indicators, func(ind indicator) bool { k, ok := kindOf(ind.Kind); return ok && strategyKindUsable(k) }) {
 		return fillNone
 	}
