@@ -30,6 +30,7 @@ const strategyDateLayout = "2006-01-02"
 // frame and a full Pine run is far too expensive to repeat each time.
 type strategyRangeState struct {
 	Preset, From, To string
+	chosen           bool // picked or typed by the user, so its bars are downloaded
 	seenFrom, seenTo string
 	invalid          string
 	cacheKey         string
@@ -57,7 +58,7 @@ func (a *application) strategyRangeIn(bars []market.Bar, loc *time.Location) (ti
 	days := map[string]int{"30d": 30, "60d": 60, "180d": 180, "1y": 365}[r.Preset]
 	if days > 0 {
 		start := endDay.AddDate(0, 0, -days)
-		if start.Before(first) {
+		if start.Before(first) && !r.chosen {
 			start = first
 		}
 		r.From, r.To = start.Format(strategyDateLayout), endDay.Format(strategyDateLayout)
@@ -82,9 +83,6 @@ func dayIn(ms int64, loc *time.Location) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, loc)
 }
 
-// strategyRangedResult reruns the strategy on just the bars in the selected
-// window. The chart's own result stays untouched, so its markers and legend
-// keep showing the full loaded range.
 // strategyReportResult is the backtest the report shows for state: over
 // the range chosen, or the whole chart's; and whether the range is valid.
 func (a *application) strategyReportResult(e strategyEntry, state strategyReportRange) (*pine.StrategyResult, bool) {
@@ -103,6 +101,10 @@ func (a *application) strategyReportResult(e strategyEntry, state strategyReport
 	return res, ok
 }
 
+// strategyRangedResult reruns the strategy trading in the selected window
+// only. The loaded bars before it warm its indicators up, and the trades'
+// bars stay those of the chart. The chart's own result stays untouched, so
+// its markers and legend keep showing the full loaded range.
 func (a *application) strategyRangedResult(e strategyEntry, from, to time.Time) *pine.StrategyResult {
 	bars, _ := a.displayBars()
 	if len(bars) == 0 || e.kind == nil || e.kind.script == nil {
@@ -116,16 +118,12 @@ func (a *application) strategyRangedResult(e strategyEntry, from, to time.Time) 
 	if r.cacheKey == key {
 		return r.result
 	}
-	subset := make([]market.Bar, 0, len(bars))
-	for _, b := range bars {
-		if b.T >= from.UnixMilli() && b.T <= to.UnixMilli() {
-			subset = append(subset, b)
-		}
-	}
+	i0, i1 := firstBarAt(bars, from.UnixMilli()), firstBarAt(bars, to.UnixMilli()+1)
 	var res *pine.StrategyResult
-	if len(subset) > 0 {
-		res = e.kind.script.Run(nil, subset, e.ind.Params, 0, env).Strategy
-		r.params, r.first, r.last = slices.Clone(e.ind.Params), subset[0].T, subset[len(subset)-1].T
+	if i0 < i1 {
+		env.TradeFrom = i0
+		res = e.kind.script.Run(nil, bars[:i1], e.ind.Params, 0, env).Strategy
+		r.params, r.first, r.last = slices.Clone(e.ind.Params), bars[i0].T, bars[i1-1].T
 	}
 	r.cacheKey, r.result = key, res
 	return res
@@ -309,6 +307,7 @@ func (a *application) strategyPicker(t *ui.Theme, k palette, key, tip string, op
 func (a *application) openStrategyTester(id int64) {
 	defer a.publishUI()
 	a.stratOpen = true
+	defer a.historyChanged() // a range picked before goes on downloading
 	if id > 0 {
 		a.stratID = id
 		return
@@ -437,16 +436,16 @@ func (a *application) strategyDialog(t *ui.Theme, k palette) {
 
 				state := modelValue(a, func() strategyReportRange {
 					bars, _ := a.displayBars()
-					var last int64
+					var first, last int64
 					if len(bars) > 0 {
-						last = bars[len(bars)-1].T
+						first, last = bars[0].T, bars[len(bars)-1].T
 					}
 					current := a.series[active.ind.ID]
 					var result *pine.StrategyResult
 					if current != nil && current.vm != nil {
 						result = current.vm.Strategy
 					}
-					return strategyReportRange{a.stratRange.Preset, a.stratRange.From, a.stratRange.To, len(bars), last, result}
+					return strategyReportRange{a.stratRange.Preset, a.stratRange.From, a.stratRange.To, len(bars), first, last, a.strategyFill(), result}
 				})
 				tradeReport(func() []pine.StrategyTrade { res, _ := a.strategyReportResult(active, state.Get()); return res.Trades }, func(tr pine.StrategyTrade) int { return tr.ID }, func() {
 					ui.Column().Style(mygostyle.Width(mygostyle.Fill)).Children(func() {
@@ -495,28 +494,24 @@ func (a *application) strategyDialog(t *ui.Theme, k palette) {
 						ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.NoShrink(true), mygostyle.Padding(0, 24, 9, 24), mygostyle.Gap(6)).Children(func() {
 							ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(6), mygostyle.Align(mygostyle.Center)).Children(func() {
 								ui.Text(lang.T("回测区间")).Style(mygostyle.FontSize(12), mygostyle.FontWeight(600), mygostyle.Width(60), mygostyle.NoShrink(true), mygostyle.SingleLine(true))
-								tradeRegion(a, func() string { return a.stratRange.Preset }, func() {
+								tradeRegion(a, a.strategyPreset, func() {
 									presets := []tradeOption{
 										{"30d", lang.T("最近30天")}, {"60d", lang.T("最近60天")},
 										{"180d", lang.T("最近180天")}, {"1y", lang.T("最近1年")},
 									}
-									tradeSegments(t, k, "strat-range", presets, a.stratRange.Preset, false, func(p string) {
-										defer a.publishUI()
-										a.stratRange.Preset = p
-										a.stratRange.From, a.stratRange.To = "", ""
-										bars, _ := a.displayBars()
-										a.strategyRangeBounds(bars)
+									tradeSegments(t, k, "strat-range", presets, a.strategyPreset(), false, func(p string) {
+										a.chooseStrategyRange(p, "", "")
 									})
 								})
 								ui.Text(lang.T("开始日期")).Style(mygostyle.FontSize(11.5), mygostyle.TextColor(t.TextMuted), mygostyle.NoShrink(true), mygostyle.SingleLine(true))
 
 								fromValue := modelValue(a, func() string { return a.stratRange.From })
-								ui.TextInput(fromValue).OnChange(func() { a.stratRange.From = fromValue.Peek(); a.stratRange.Preset = "custom"; a.publishUI() }).
+								ui.TextInput(fromValue).OnChange(func() { a.chooseStrategyRange("custom", fromValue.Peek(), a.stratRange.To) }).
 									Placeholder(strategyDateLayout).Key("strat-range-from").Style(mygostyle.Width(106), mygostyle.Height(30), mygostyle.FontSize(12), mygostyle.FontFeatures("tnum"), mygostyle.Background(k.field)).Label(lang.T("开始日期"))
 								ui.Text(lang.T("结束日期")).Style(mygostyle.FontSize(11.5), mygostyle.TextColor(t.TextMuted), mygostyle.NoShrink(true), mygostyle.SingleLine(true))
 
 								toValue := modelValue(a, func() string { return a.stratRange.To })
-								ui.TextInput(toValue).OnChange(func() { a.stratRange.To = toValue.Peek(); a.stratRange.Preset = "custom"; a.publishUI() }).
+								ui.TextInput(toValue).OnChange(func() { a.chooseStrategyRange("custom", a.stratRange.From, toValue.Peek()) }).
 									Placeholder(strategyDateLayout).Key("strat-range-to").Style(mygostyle.Width(106), mygostyle.Height(30), mygostyle.FontSize(12), mygostyle.FontFeatures("tnum"), mygostyle.Background(k.field)).Label(lang.T("结束日期"))
 							})
 						})
@@ -525,6 +520,7 @@ func (a *application) strategyDialog(t *ui.Theme, k palette) {
 							if !ok && a.stratRange.invalid != "" {
 								ui.Text(a.stratRange.invalid).Style(mygostyle.FontSize(11.5), mygostyle.TextColor(k.accent), mygostyle.Padding(0, 24), mygostyle.SingleLine(true))
 							}
+							a.strategyFillNote(t, k, state)
 							ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(1), mygostyle.NoShrink(true), mygostyle.Background(k.line))
 
 							a.strategyKPIs(t, k, res)
@@ -627,7 +623,8 @@ func (a *application) strategyDialog(t *ui.Theme, k palette) {
 type strategyReportRange struct {
 	preset, from, to string
 	bars             int
-	last             int64
+	first, last      int64
+	fill             strategyFill
 	result           *pine.StrategyResult
 }
 

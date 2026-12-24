@@ -740,7 +740,7 @@ func (a *application) open(sym, iv string) {
 	a.scale = prices{manual: a.set.Chart.HoldScale}
 	clear(a.paneViews)
 	a.sel, a.creating = 0, nil
-	a.olderFailed = time.Time{}
+	a.olderFailed, a.olderFails = time.Time{}, 0
 	a.resetPineHistory()
 	a.pendingFit, a.gotoAt = "", 0
 	a.view.offset = a.home()
@@ -1122,20 +1122,25 @@ func holdPrices(sc *prices, shown prices) bool {
 	return true
 }
 
-// loadOlder fetches the page before the first bar once the view nears it;
-// not in a replay, whose cut counts from the first bar.
+// olderPause is how long a page that did not come is not asked for again
+// (overridable in tests).
+var olderPause = 5 * time.Second
+
+// loadOlder fetches the page before the first bar once the view nears it, or
+// while the backtest's range needs it; not in a replay, whose cut counts from
+// the first bar.
 func (a *application) loadOlder() {
 	if !a.replay.active {
 		a.loadOlderCompares()
 	}
 	bars, _ := a.displayBars()
 	n := len(bars)
-	if n == 0 || a.replay.active || a.loading || a.older || a.atStart || a.plotW <= 0 || time.Since(a.olderFailed) < 5*time.Second {
+	if n == 0 || a.replay.active || a.loading || a.older || a.atStart || a.plotW <= 0 || time.Since(a.olderFailed) < olderPause {
 		return
 	}
 	v := a.view
 	a.clampView(&v, a.plotW, n)
-	if from, _ := v.span(a.plotW, n); from > 200 {
+	if from, _ := v.span(a.plotW, n); from > 200 && a.strategyFill() != fillLoading {
 		return
 	}
 	a.older = true
@@ -1170,8 +1175,11 @@ func (a *application) olderCame(got []market.Bar, err error) {
 	}
 	if err != nil {
 		a.olderFailed = time.Now()
+		a.olderFails++
+		a.retryStrategyFill()
 		return
 	}
+	a.olderFails = 0
 	a.atStart = len(got) < fullPageBars
 	if len(a.bars) > 0 {
 		got = got[:sort.Search(len(got), func(i int) bool { return got[i].T >= a.bars[0].T })]

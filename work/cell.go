@@ -43,6 +43,7 @@ type cell struct {
 	older            bool        // a page further back is on its way
 	atStart          bool        // the market's first bar is loaded
 	olderFailed      time.Time
+	olderFails       int // how many pages in a row did not come
 	err              string
 	stream           int
 	drag             int // dragNone, dragChart…
