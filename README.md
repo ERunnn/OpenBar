@@ -75,6 +75,7 @@ OpenBar combines **11 global asset classes** in one instant symbol search (<kbd>
 <summary>Expand data source notes, proxy handling, and local storage paths</summary>
 
 - **System proxy support**: OpenBar automatically picks up OS system proxy settings (Windows Network Proxy / macOS System Settings › Proxy) and `HTTPS_PROXY` / `HTTP_PROXY` environment variables without restarting.
+- **In-app proxy**: Settings › Network gives OpenBar a proxy of its own, HTTP, HTTPS or SOCKS5, with an optional login. It applies as soon as you confirm, to REST and WebSocket alike; the default follows the system. The password stays in the system's credential store (in the settings file on Linux), never in an export or sync. This computer's own addresses and Tongdaxin quotes are not proxied.
 - **US stocks & logos**: Full Nasdaq ticker list refreshes weekly from `www.nasdaqtrader.com` into local cache; company icons load once from Financial Modeling Prep public logos; crypto icons cache locally from Binance public assets.
 - **A-share Auto and Hong Kong failover**: Eastmoney `push2` quotes and `push2his` candles have independent cooldowns. When Eastmoney fails or enters cooldown, Tencent (`web.ifzq.gtimg.cn`, `ifzq.gtimg.cn`, and `qt.gtimg.cn`) supplies candles, live polling, quotes, and symbol metadata. OpenBar retries Eastmoney after cooldown.
 - **A-share source**: Choose Auto, Eastmoney, Tencent Finance, or TDX in the single dropdown under **Settings › Data source**. **Confirm** applies and saves the source for all A-share charts, live candles, and quotes. **Cancel** keeps the previous source. Manual modes report failures without switching providers. Auto uses Eastmoney first, then Tencent, with optional TDX minute history. Hong Kong always uses automatic Eastmoney and Tencent routing.
@@ -119,6 +120,7 @@ OpenBar combines **11 global asset classes** in one instant symbol search (<kbd>
 ### 5. Background Desktop Price Alerts & 41 Multi-Chart Layouts
 - **Desktop price alerts**: Add alerts via price-axis hover `⊕`, chart right-click, L2 order book price click, or <kbd>Alt+A</kbd>. Draws amber dashed lines and bell price tags on the chart, monitors alerted symbols in the background even when switched away, and fires native OS desktop notifications.
 - **41 multi-chart layouts**: All 41 TradingView grid templates (2 to 8 panes) with draggable splitters, single-pane maximize, crosshair/time/symbol/interval sync, shared feeds for duplicate panes, and named saved layouts.
+- **Multiple windows and displays**: Right-click a chart for "Open this chart in a new window", or a tab for "Move to a new window", and drag it to another display; the watchlist and the scanner can have windows of their own too. A window can follow the main one's symbol or go back into it as a tab, and windows come back where they were after a restart. Orders are placed from the main window only.
 
 ### 6. Bar Replay with Paper Trading, Chart Notes & Local AI/Agent HTTP API
 - **Interactive Bar Replay & paper trading**: Click **Replay** on the top bar to preview a cutoff bar with washed-out future candles, then click to slice history. The floating Replay Control Bar supports re-cutting, stepping back, stepping forward (<kbd>Shift+→</kbd>), `0.5x`–`10x` playback, and simulated Buy, Sell, and Close orders with on-chart entry/position lines, fill markers, an equity curve, and a trade performance report. Live incoming candles buffer silently into the full history without mutating the replay view or triggering false alerts.
@@ -301,7 +303,7 @@ OpenBar is an MIT-licensed personal project without commercial code-signing cert
 <details>
 <summary><b>Why aren't candles loading behind a restricted network?</b></summary>
 
-Verify your browser can reach `https://data-api.binance.vision/api/v3/ping`. If blocked, enable your proxy's **System Proxy** and retry; OpenBar reloads OS proxy settings automatically (PAC scripts are not supported; SOCKS proxy is macOS-only).
+Verify your browser can reach `https://data-api.binance.vision/api/v3/ping`. If blocked, enable your proxy's **System Proxy** and retry; OpenBar reloads OS proxy settings automatically (PAC scripts are not supported; the system's SOCKS proxy is macOS-only). You can also set a proxy in Settings › Network, SOCKS5 included on every platform, and test it there.
 
 </details>
 
