@@ -299,6 +299,25 @@ func builtinDrawing(kind string) drawing {
 	return d
 }
 
+// axisLine draws a horizontal or vertical line w DIPs wide as a filled
+// rectangle of whole device pixels, centred so that it comes out crisp and
+// the same thickness wherever it falls. On a fractional scale (Windows at
+// 125% or 150%) a 1px line otherwise rounds to one or two device pixels
+// depending on its coordinate, so alike lines came out unlike.
+func axisLine(p *ui.Painter, x0, y0, x1, y1, w float32, c mygostyle.Color) {
+	s := p.Scale()
+	px := 1 / s
+	dw := max(float32(math.Floor(float64(w*s))), 1) // whole device pixels
+	wd := dw * px
+	if x0 == x1 {
+		x := strokeCenter(midPixel(x0, s), wd, px)
+		p.Line(x, y0, x, y1, wd, c)
+		return
+	}
+	y := strokeCenter(midPixel(y0, s), wd, px)
+	p.Line(x0, y, x1, y, wd, c)
+}
+
 // strokeLine draws a line from x0, y0 to x1, y1, w wide, in c, in style.
 func strokeLine(p *ui.Painter, x0, y0, x1, y1, w float32, c mygostyle.Color, style int) {
 	l := liner{p: p, w: w, c: c}
@@ -306,7 +325,7 @@ func strokeLine(p *ui.Painter, x0, y0, x1, y1, w float32, c mygostyle.Color, sty
 	// were drawn before they had styles.
 	seg := func(ax, ay, bx, by float32) {
 		if ax == bx || ay == by {
-			p.Line(ax, ay, bx, by, w, c)
+			axisLine(p, ax, ay, bx, by, w, c)
 			return
 		}
 		l.moveTo(ax, ay)
