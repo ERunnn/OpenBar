@@ -23,10 +23,11 @@ import (
 const timeLayout = "2006-01-02 15:04"
 
 var (
-	fibSizes   = []option{{"10", "10"}, {"11", "11"}, {"12", "12"}, {"14", "14"}, {"16", "16"}}
-	riskModes  = []option{{"pct", "账户的 %"}, {"amt", "金额"}}
-	vlineTextH = []option{{"1", "底部"}, {"2", "中间"}, {"3", "顶部"}}
-	vlineTextV = []option{{"1", "左侧"}, {"2", "线上"}, {"3", "右侧"}}
+	fibSizes          = []option{{"10", "10"}, {"11", "11"}, {"12", "12"}, {"14", "14"}, {"16", "16"}}
+	riskModes         = []option{{"pct", "账户的 %"}, {"amt", "金额"}}
+	positionTailModes = []option{{"", "盈亏金额"}, {"points", "点数"}}
+	vlineTextH        = []option{{"1", "底部"}, {"2", "中间"}, {"3", "顶部"}}
+	vlineTextV        = []option{{"1", "左侧"}, {"2", "线上"}, {"3", "右侧"}}
 )
 
 // drawTabs are the tabs of a drawing of kind's settings.
@@ -296,14 +297,12 @@ func (a *application) drawStylePage(t *ui.Theme, k palette, d *drawing) {
 				}
 			}).Style(mygostyle.Width(110), mygostyle.MinWidth(110))
 		})
-		quantity := modelValue(a, func() string {
-			if q, ok := positionSize(d); ok {
-				return qtyText(q)
-			}
-			return ""
-		})
-		ui.Show(func() bool { return quantity.Get() != "" }, func() {
-			row("数量", func() { ui.Text(quantity.Get).Style(mygostyle.FontSize(13)) })
+		row("末尾数字", func() {
+			mode := map[bool]string{false: "", true: "points"}[d.Points]
+			a.dropdown("末尾数字格式", positionTailModes, mode, func(v string) {
+				d.Points = v == "points"
+				a.previewDrawing()
+			}).Style(mygostyle.Width(110), mygostyle.MinWidth(110))
 		})
 		a.triCheck(key("读数"), "显示读数（价格、涨跌、盈亏、盈亏比）", &d.Stats, true)
 		return
