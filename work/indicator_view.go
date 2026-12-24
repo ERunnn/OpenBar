@@ -128,56 +128,60 @@ func (a *application) indicatorsButton(t *ui.Theme, k palette) {
 func (a *application) legends(t *ui.Theme, k palette, index *ui.Signal[int], height float32) {
 	cl := a.cell
 	i := index.Peek()
-	title, values := a.legendSpans(k, i)
-	legend := a.fitLegend(ui.Column().Key("legend").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(8), mygostyle.Left(10), mygostyle.Gap(2)).PassThrough(true))
+	mainH, panes := a.layout(height - timeH)
 	picking := modelValue(a, func() bool { return cl.replay.picking })
-	legend.IgnoreInput(picking)
-	ui.Watch(legend.Size().Get, func(_, _ ui.Size) {
-		b := legend.Bounds()
-		chart := cl.chartEl.Bounds()
-		bounds := ui.Rect{X: b.X - chart.X, Y: b.Y - chart.Y, W: b.W, H: b.H}
-		if cl.legendBox != bounds {
-			cl.legendBox = bounds
-			a.legendLayout.Update(func(v int) int { return v + 1 })
-		}
-	})
-	legend.Children(func() {
-		if len(title) > 0 {
-			ui.Row().Style(mygostyle.Gap(6), mygostyle.Margin(0, 0, 2, 4), mygostyle.Align(mygostyle.Center)).PassThrough(true).Children(func() {
-				if a.set.Chart.Logo {
-					a.symIcon(a.symbol, 20).PassThrough(true)
-				}
-				ui.Spans(func() (title []ui.Span) {
-					cl.dataRevision.Get()
-					a.on(cl, func() { title, _ = a.legendSpans(k, cl.hoveredBar.Peek()) })
-					return
-				}).Style(mygostyle.SingleLine(true), mygostyle.NoShrink(true)).PassThrough(true)
-			})
-		}
-		if len(values) > 0 {
-			a.legendReadout(func(i int) []ui.Span { _, spans := a.legendSpans(k, i); return spans }).Style(mygostyle.Margin(0, 0, 2, 4))
-		}
-		for _, cs := range a.compares {
-			a.compareLegendRow(t, k, cs, i)
-		}
-		over := 0
-		for j := range a.indicators {
-			if a.indicators[j].hiddenOnInterval(a.currentInterval()) {
-				continue
+	if mainH > 0 {
+		title, values := a.legendSpans(k, i)
+		legend := a.fitLegend(ui.Column().Key("legend").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(8), mygostyle.Left(10), mygostyle.Gap(2)).PassThrough(true))
+		legend.IgnoreInput(picking)
+		ui.Watch(legend.Size().Get, func(_, _ ui.Size) {
+			b := legend.Bounds()
+			chart := cl.chartEl.Bounds()
+			bounds := ui.Rect{X: b.X - chart.X, Y: b.Y - chart.Y, W: b.W, H: b.H}
+			if cl.legendBox != bounds {
+				cl.legendBox = bounds
+				a.legendLayout.Update(func(v int) int { return v + 1 })
 			}
-			if kind, ok := kindOf(a.indicators[j].Kind); ok && !kind.pane {
-				over++
-				if !a.indCollapsed {
-					a.legendRow(t, k, &a.indicators[j], kind, i, false, nil)
-					a.switches(t, k, &a.indicators[j], kind)
+		})
+		legend.Children(func() {
+			if len(title) > 0 {
+				ui.Row().Style(mygostyle.Gap(6), mygostyle.Margin(0, 0, 2, 4), mygostyle.Align(mygostyle.Center)).PassThrough(true).Children(func() {
+					if a.set.Chart.Logo {
+						a.symIcon(a.symbol, 20).PassThrough(true)
+					}
+					ui.Spans(func() (title []ui.Span) {
+						cl.dataRevision.Get()
+						a.on(cl, func() { title, _ = a.legendSpans(k, cl.hoveredBar.Peek()) })
+						return
+					}).Style(mygostyle.SingleLine(true), mygostyle.NoShrink(true)).PassThrough(true)
+				})
+			}
+			if len(values) > 0 {
+				a.legendReadout(func(i int) []ui.Span { _, spans := a.legendSpans(k, i); return spans }).Style(mygostyle.Margin(0, 0, 2, 4))
+			}
+			for _, cs := range a.compares {
+				a.compareLegendRow(t, k, cs, i)
+			}
+			over := 0
+			for j := range a.indicators {
+				if a.indicators[j].hiddenOnInterval(a.currentInterval()) {
+					continue
+				}
+				if kind, ok := kindOf(a.indicators[j].Kind); ok && !kind.pane {
+					over++
+					if !a.indCollapsed {
+						a.legendRow(t, k, &a.indicators[j], kind, i, false, nil)
+						a.switches(t, k, &a.indicators[j], kind)
+					}
 				}
 			}
-		}
-		if over > 0 {
-			a.legendFold(t, k, over)
-		}
-	})
-	_, panes := a.layout(height - timeH)
+			if over > 0 {
+				a.legendFold(t, k, over)
+			}
+		})
+	} else {
+		cl.legendBox = ui.Rect{}
+	}
 	dragging := ui.NewSignal(false)
 	for _, pn := range panes {
 		ind := &a.indicators[pn.idx]

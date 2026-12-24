@@ -749,8 +749,8 @@ func TestPaneInput(t *testing.T) {
 	tt.ClickAt(testPoint(x, py))
 	tt.ClickCount(testPoint(x, py), 2)
 	tt.Frame()
-	if a.view.offset != a.home() || a.view.spacing != defaultView().spacing {
-		t.Fatalf("a double click in the pane left %+v", a.view)
+	if a.plotH != 0 || a.view.spacing != spacing {
+		t.Fatalf("a double click did not maximize the pane with the same spacing: %+v, main height %v", a.view, a.plotH)
 	}
 
 	tt.MoveTo(testPoint(x, py))

@@ -88,7 +88,7 @@ func (a *application) mapper() mapper {
 
 // mapReady reports whether a frame has laid the chart out to draw on.
 func (a *application) mapReady() bool {
-	return len(a.bars) > 0 && a.plotW > 0 && a.axis.h > 0 && a.shown.hi > a.shown.lo
+	return len(a.bars) > 0 && a.plotW > 0 && a.plotH > 0 && a.axis.h > 0 && a.shown.hi > a.shown.lo
 }
 
 func (a *application) selected() *drawing {

@@ -103,6 +103,7 @@ type cell struct {
 	indicators   []indicator
 	series       map[int64]*series
 	paneViews    map[int64]*paneView // the indicators' panes' prices
+	paneFocus    *paneTarget         // nil for the normal layout; temporary, never saved
 	indCollapsed bool                // the rows of those over the candles folded away
 	legendBox    ui.Rect             // the legend over the candles in the chart, as the last frame had it
 
