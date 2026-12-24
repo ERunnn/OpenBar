@@ -1863,6 +1863,18 @@ var en = map[string]string{
 	"未启用":           "Disabled",
 	"可用接口":          "Endpoints",
 
+	"%s 要有品种、周期和表达式":                                  "%s takes a symbol, an interval and an expression",
+	"%s 的品种要是文字，如 \"BINANCE:ETHUSDT\"":                "%s's symbol must be text, as \"BINANCE:ETHUSDT\"",
+	"%s 的周期要是文字，如 \"D\"、\"240\"":                      "%s's interval must be text, as \"D\" or \"240\"",
+	"%s 的表达式要是数或 [a, b] 这样的几个数":                       "%s's expression must be a number, or numbers as [a, b]",
+	"%s 的参数 %s 重复了":                                   "%s's argument %s was given more than once",
+	"%s 的参数 %s 类型不对":                                  "%s's argument %s has the wrong type",
+	"%s 的参数 %s 要是真假值":                                 "%s's argument %s must be a boolean",
+	"request.security_lower_tf 的表达式不能返回集合或对象 ID":      "request.security_lower_tf's expression cannot return collections or object IDs",
+	"request.security_lower_tf 的周期 %s 要有效且不大于图表周期 %s": "request.security_lower_tf's interval %s must be valid and no greater than the chart interval %s",
+	"%s 要 %s 的 %s K 线，这里没有能取数据的行情源（如 pinecheck 离线检查），OpenBar 不会拿别的 K 线顶替": "%s needs %s's %s bars, but no market data source is available here (as in pinecheck offline checks); OpenBar will not substitute other bars",
+	"%s 取不到 %s 的 %s K 线：%s": "%s could not get %s's %s bars: %s",
+
 	// request.security on longer bars, and pinning the starred bar sizes.
 	"OpenBar 还不支持 %s":                                          "OpenBar does not support %s yet",
 	"request.security 要有品种、周期和表达式":                             "request.security takes a symbol, an interval and an expression",
