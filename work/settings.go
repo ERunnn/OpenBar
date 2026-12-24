@@ -61,6 +61,8 @@ type settings struct {
 	// the store could not give the password back, so a save keeps the entry.
 	TqUser, TqPass string `json:",omitempty"`
 	TqPassIn       string `json:",omitempty"`
+	// Proxy is the app's own, in place of the system's.
+	Proxy proxySettings `json:",omitzero"`
 	// TwelveData is the user's own Twelve Data account, for the currency
 	// pairs and the markets the free sources have late.
 	TwelveData twelveSettings `json:",omitzero"`
@@ -378,6 +380,11 @@ func loadSettings(file string) settings {
 	case s.TqPass != "":
 		saveSettings(file, s)
 	}
+	if vault != nil && s.Proxy.PassIn != "" {
+		if pass, err := vault.Get(proxyPassKey); err == nil {
+			s.Proxy.Pass, s.Proxy.PassIn = pass, ""
+		}
+	}
 	return s
 }
 
@@ -513,6 +520,15 @@ func saveSettings(file string, s settings) error {
 		}
 	case s.TqPassIn == "":
 		vault.Delete(tqPassKey)
+	}
+	switch {
+	case vault == nil:
+	case s.Proxy.Pass != "":
+		if vault.Set(proxyPassKey, s.Proxy.Pass) == nil {
+			saved.Proxy.Pass, saved.Proxy.PassIn = "", vault.BackendName()
+		}
+	case s.Proxy.PassIn == "":
+		vault.Delete(proxyPassKey)
 	}
 	if len(s.Charts) > 0 {
 		cs := s.Charts[min(max(s.Active, 0), len(s.Charts)-1)]

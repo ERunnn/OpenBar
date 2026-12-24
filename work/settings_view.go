@@ -21,14 +21,15 @@ import (
 // 取消, Escape or a click beside the dialog puts it back as it was.
 
 var (
-	gearIcon  = svg("<path d='M4.5 1.938h7L15 8l-3.5 6.062h-7L1 8z'/><circle cx='8' cy='8' r='2.5'/>")
-	lookIcon  = svg("<circle cx='8' cy='8' r='5.5'/><path d='M8 2.5a5.5 5.5 0 0 1 0 11z' fill='currentColor'/>")
-	scaleIcon = svg("<path d='M2.5 2v11.5H14'/><path d='m5 10 3-3 2 2 3.5-4.5'/>")
-	chartIcon = svg("<rect x='2.5' y='2.5' width='11' height='11' rx='1.5'/><path d='M2.5 8h11M8 2.5v11'/>")
-	dataIcon  = svg("<path d='M3 4.5c0-1.2 2.5-2 5-2s5 .8 5 2-2.5 2-5 2-5-.8-5-2z'/><path d='M3 4.5v3c0 1.2 2.5 2 5 2s5-.8 5-2v-3'/><path d='M3 7.5v3c0 1.2 2.5 2 5 2s5-.8 5-2v-3'/>")
-	syncIcon  = svg("<path d='M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11'/><path d='M3.5 2.5V5H6M12.5 13.5V11H10'/>")
-	aboutIcon = svg("<circle cx='8' cy='8' r='6'/><path d='M8 7.3v3.9'/><circle cx='8' cy='5.1' r='.5' fill='currentColor'/>")
-	tradeIcon = svg("<path d='M2.5 12.5 6 8.5l2.8 2.2L13.5 4.5'/><path d='M10.5 4.5h3v3'/><path d='M2.5 14.5h11'/>")
+	gearIcon    = svg("<path d='M4.5 1.938h7L15 8l-3.5 6.062h-7L1 8z'/><circle cx='8' cy='8' r='2.5'/>")
+	lookIcon    = svg("<circle cx='8' cy='8' r='5.5'/><path d='M8 2.5a5.5 5.5 0 0 1 0 11z' fill='currentColor'/>")
+	scaleIcon   = svg("<path d='M2.5 2v11.5H14'/><path d='m5 10 3-3 2 2 3.5-4.5'/>")
+	chartIcon   = svg("<rect x='2.5' y='2.5' width='11' height='11' rx='1.5'/><path d='M2.5 8h11M8 2.5v11'/>")
+	dataIcon    = svg("<path d='M3 4.5c0-1.2 2.5-2 5-2s5 .8 5 2-2.5 2-5 2-5-.8-5-2z'/><path d='M3 4.5v3c0 1.2 2.5 2 5 2s5-.8 5-2v-3'/><path d='M3 7.5v3c0 1.2 2.5 2 5 2s5-.8 5-2v-3'/>")
+	syncIcon    = svg("<path d='M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11'/><path d='M3.5 2.5V5H6M12.5 13.5V11H10'/>")
+	aboutIcon   = svg("<circle cx='8' cy='8' r='6'/><path d='M8 7.3v3.9'/><circle cx='8' cy='5.1' r='.5' fill='currentColor'/>")
+	networkIcon = svg("<circle cx='8' cy='8' r='6'/><path d='M2 8h12M8 2c2 1.8 2.8 3.8 2.8 6S10 12.2 8 14c-2-1.8-2.8-3.8-2.8-6S6 3.8 8 2z'/>")
+	tradeIcon   = svg("<path d='M2.5 12.5 6 8.5l2.8 2.2L13.5 4.5'/><path d='M10.5 4.5h3v3'/><path d='M2.5 14.5h11'/>")
 )
 
 // settingsPages are the settings' pages; reset is what the page's 恢复默认
@@ -44,6 +45,7 @@ var settingsPages = []struct {
 	{"图表", chartIcon, (*application).chartPage, (*application).resetStyle},
 	{"坐标", scaleIcon, (*application).scalesPage, (*application).resetStyle},
 	{"数据源", dataIcon, (*application).dataPage, nil},
+	{"网络", networkIcon, (*application).networkPage, nil},
 	{"缓存管理", dataIcon, (*application).klineCachePage, nil},
 	{"本地接口", apiIcon, (*application).apiPage, nil},
 	{"同步", syncIcon, (*application).syncPage, nil},
@@ -67,6 +69,7 @@ func (a *application) openSettings() {
 	defer a.publishUI()
 	a.before, a.editing, a.dialog = a.set.Chart, true, true
 	a.oandaBefore = a.set.Oanda
+	a.proxyBefore, a.proxyTest = a.set.Proxy, proxyTest{gen: a.proxyTest.gen + 1}
 	a.beforeTq = [2]string{a.set.TqUser, a.set.TqPass}
 	a.twelveBefore, a.twelveCheck = a.set.TwelveData, twelveCheck{}
 	a.ashareBefore = a.set.AShareSource
@@ -123,6 +126,15 @@ func (a *application) closeSettings(keep bool) {
 			SkipClose: !a.confirmClose, SkipStop: !a.confirmStop, SkipCancel: !a.confirmCancel,
 		}
 		a.applyAShareSource(a.set.AShareSource)
+		if a.set.Proxy != a.proxyBefore {
+			if _, err := a.set.Proxy.url(); err != nil {
+				a.notify(lang.F("代理设置无效，已保留原设置：%s", err.Error()), "")
+				a.set.Proxy = a.proxyBefore
+			} else {
+				a.applyProxy()
+				a.reconnect()
+			}
+		}
 		a.save()
 		if a.set.Oanda != a.oandaBefore {
 			a.applyOanda()
@@ -145,6 +157,7 @@ func (a *application) closeSettings(keep bool) {
 		}
 		a.set.Chart = a.before
 		a.set.Oanda = a.oandaBefore
+		a.set.Proxy = a.proxyBefore
 		a.set.TqUser, a.set.TqPass = a.beforeTq[0], a.beforeTq[1]
 		a.set.TwelveData = a.twelveBefore
 		a.set.AShareSource = a.ashareBefore

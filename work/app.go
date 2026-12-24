@@ -284,6 +284,8 @@ type application struct {
 	confirmAll, confirmBuy, confirmSell, confirmClose, confirmStop, confirmCancel bool
 	signalHookBefore                                                              bool
 	signalWebhookBefore, signalMessageBefore                                      string
+	proxyBefore                                                                   proxySettings
+	proxyTest                                                                     proxyTest
 	langBefore                                                                    string
 	lang                                                                          language
 	page                                                                          int
@@ -724,6 +726,7 @@ func (a *application) current() (s settings) {
 		s.Chart = a.before
 		s.AShareSource = a.ashareBefore
 		s.AIScripts = a.aiScriptsBefore
+		s.Proxy = a.proxyBefore
 	}
 	if i := slices.Index(a.windows, a.front) - 1; a.indEditing && i >= 0 {
 		s.Windows = slices.Clone(s.Windows)

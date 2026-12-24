@@ -69,13 +69,13 @@ type syncOffer struct {
 }
 
 // machineOwn is s with what is this machine's alone as from has it: the
-// 快期 login, the OANDA account and its token, the Twelve Data key, the local API and the sync
+// 快期 login, the OANDA account and its token, the Twelve Data key, the proxy, the local API and the sync
 // folder. A token trades the account, live ones included, so it stays with
 // the machine the settings page says keeps it: never in an export, never in
 // a sync folder another machine's setup is read from.
 func machineOwn(s, from settings) settings {
 	s.TqUser, s.TqPass, s.TqPassIn = from.TqUser, from.TqPass, from.TqPassIn
-	s.Oanda = from.Oanda
+	s.Oanda, s.Proxy = from.Oanda, from.Proxy
 	s.TwelveData.Key = from.TwelveData.Key
 	s.LocalAPI, s.LocalAPIPort = from.LocalAPI, from.LocalAPIPort
 	s.LocalAPIKey, s.AIScripts = from.LocalAPIKey, from.AIScripts

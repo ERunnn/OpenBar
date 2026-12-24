@@ -29,9 +29,8 @@ func main() {
 	if file != "" {
 		vault = secret.System(filepath.Dir(file))
 	}
-	// MyGo's updater asks GitHub with http.DefaultClient: the system proxy
-	// for it too.
-	http.DefaultTransport.(*http.Transport).Proxy = market.SystemProxy
+	// MyGo's updater asks GitHub with http.DefaultClient: the proxy for it too.
+	http.DefaultTransport.(*http.Transport).Proxy = market.Proxy
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	bin := market.Binance{HTTP: &http.Client{Transport: tr, Timeout: 30 * time.Second}}
 	var win *mygo.Window
@@ -43,6 +42,7 @@ func main() {
 		mygo.App.WhenReady(func() { win.Update(fn) })
 	})
 	a.postModel = mygo.App.WhenReady
+	a.applyProxy()
 	a.east.MinuteHistory = true
 	a.upd = myGoUpdates()
 	a.icons.dir = iconDir()
