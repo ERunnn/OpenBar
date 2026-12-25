@@ -2598,4 +2598,5 @@ var en = map[string]string{
 	"斐波那契趋势扩展":           "Fib trend extension",
 	"斐波那契回撤、趋势扩展、通道和江恩箱": "Fib retracement, trend extension, channel and Gann box",
 	"趋势线（三点之间的虚线）":       "Trend line (dashed, through the three points)",
+	"纯黑":                 "Black",
 }
