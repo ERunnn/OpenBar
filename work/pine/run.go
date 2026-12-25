@@ -432,7 +432,7 @@ func (s *Script) Run(m *Machine, bars []market.Bar, inputs []float64, from int, 
 	if from == m.n && from > 0 {
 		from--
 	}
-	if from > 0 && m.secsChanged(env) {
+	if from > 0 && m.secsChanged(env, bars[from].T) {
 		from = 0
 	}
 	m.secFrom = from

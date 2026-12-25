@@ -211,9 +211,9 @@ func (e *extRun) value(r *secRun, slot, i int, lookahead, gaps bool) float64 {
 }
 
 // secsChanged is whether the bars Env.Security gives a request of the last
-// run have changed in a way the chart's earlier bars would see: then the
-// script runs again from the first bar.
-func (m *Machine) secsChanged(env Env) bool {
+// run have changed in a way the chart's bars before the one opening at open
+// would see: then the script runs again from the first bar.
+func (m *Machine) secsChanged(env Env, open int64) bool {
 	for _, r := range m.secs {
 		e := r.ext
 		if e == nil {
@@ -224,7 +224,17 @@ func (m *Machine) secsChanged(env Env) bool {
 		}
 		got, err := env.Security(e.sym, e.tf)
 		if e.lower {
-			if err != nil || !slices.Equal(sortedIntrabars(got), e.raw) {
+			if err != nil || len(got) != e.n {
+				return true
+			}
+			if e.n == 0 {
+				continue
+			}
+			got = sortedIntrabars(got)
+			// The newest intrabar moves with every tick; only the chart bar
+			// it opens in sees it.
+			last := e.n - 1
+			if !slices.Equal(got[:last], e.raw[:last]) || got[last] != e.raw[last] && min(got[last].T, e.raw[last].T) < open {
 				return true
 			}
 			continue

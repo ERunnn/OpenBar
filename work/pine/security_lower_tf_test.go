@@ -388,3 +388,28 @@ func TestSecurityLowerTFRegistry(t *testing.T) {
 		t.Fatal("lower timeframe request is absent from the registry or compatibility probe")
 	}
 }
+
+// A tick of the newest intrabar runs the newest chart bar again, not the
+// history; one an earlier chart bar holds runs it all.
+func TestSecurityLowerTFTickKeepsHistory(t *testing.T) {
+	s := lowerScript(t, "a = request.security_lower_tf('', '15', ta.ema(close, 3))\nplot(a.sum())")
+	chart, feed := ramp(4, hourMs, 1), ramp(15, hourMs/4, 100)
+	env := extEnv(map[string][]market.Bar{"BTCUSDT 15": feed}, nil)
+	env.LastClosed = false
+	m := s.Run(nil, chart, nil, 0, env)
+	for range 3 {
+		feed[14].C++
+		m = s.Run(m, chart, nil, 3, env)
+		compareMachines(t, m, s.Run(nil, chart, nil, 0, env))
+		if m.secFrom != 3 {
+			t.Fatalf("a tick ran the script again from bar %d, want 3", m.secFrom)
+		}
+	}
+	late := map[string][]market.Bar{"BTCUSDT 15": feed[:12]}
+	env = extEnv(late, nil)
+	env.LastClosed = false
+	m = s.Run(nil, chart, nil, 0, env)
+	feed[11].C += 50 // the chart's bar 2 holds it
+	m = s.Run(m, chart, nil, 3, env)
+	compareMachines(t, m, s.Run(nil, chart, nil, 0, env))
+}
