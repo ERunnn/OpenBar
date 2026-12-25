@@ -194,3 +194,44 @@ func TestBucharestStockExchange(t *testing.T) {
 		t.Fatalf("Bucharest's day begins at %s", time.UnixMilli(got).In(bucharest))
 	}
 }
+
+// Dublin, Oslo and Athens (#211): the search finds their shares and indices
+// by code, Yahoo ticker and name, its 交易所 filter keeps one exchange's, and a
+// share picked shows its exchange, its currency and its 15 minutes.
+func TestDublinOsloAthens(t *testing.T) {
+	t.Cleanup(func() { lang.Set("") })
+	a := testApp()
+	for q, want := range map[string]string{
+		"RYA.IR": "XDUB:RYA", "ryanair": "XDUB:RYA", "瑞安航空": "XDUB:RYA", "iseq": "XDUB:ISEQ",
+		"eqnr.ol": "XOSL:EQNR", "equinor": "XOSL:EQNR", "osebx": "XOSL:OSEBX",
+		"ETE.AT": "ATHEX:ETE", "希腊国家银行": "ATHEX:ETE", "opap": "ATHEX:ALWN", "GD.AT": "ATHEX:GD",
+	} {
+		if hits := a.findings(q, 5); len(hits) == 0 || hits[0].Symbol != want {
+			t.Errorf("%s: %v, want %s first", q, hits, want)
+		}
+	}
+	for _, c := range []struct{ prefix, sym, zh, en string }{
+		{"XDUB", "XDUB:RYA", "泛欧交易所都柏林 · EUR · 晚 15 分钟", "Euronext Dublin · EUR · 15 min late"},
+		{"XOSL", "XOSL:EQNR", "泛欧交易所奥斯陆 · NOK · 晚 15 分钟", "Euronext Oslo Børs · NOK · 15 min late"},
+		{"ATHEX", "ATHEX:ETE", "雅典证券交易所 · EUR · 晚 15 分钟", "Euronext Athens (ATHEX) · EUR · 15 min late"},
+	} {
+		groups := a.searchGroups(searchFilter{kind: "eu", exchange: c.prefix})
+		if len(groups) != 1 || len(groups[0].hits) < 10 {
+			t.Fatalf("filtered to %s: %+v", c.prefix, groups)
+		}
+		for _, h := range groups[0].hits {
+			if !strings.HasPrefix(h.Symbol, c.prefix+":") {
+				t.Errorf("filtered to %s: %s", c.prefix, h.Symbol)
+			}
+		}
+		lang.Set("en")
+		if got := a.venue(c.sym); got != c.en {
+			t.Errorf("%s in English: %q", c.sym, got)
+		}
+		lang.Set("")
+		tt := newTester(yahooApp(c.sym, "1h", 3_600_000), true)
+		if !tt.HasText("  ·  1小时  ·  "+c.zh) || !tt.HasText("延迟 15 分钟") {
+			t.Errorf("%s shows no %q", c.sym, c.zh)
+		}
+	}
+}
