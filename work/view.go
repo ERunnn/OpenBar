@@ -885,15 +885,21 @@ func (a *application) chart(t *ui.Theme, k palette) {
 		})
 	}).
 		ContextMenu(func(m *ui.Menu) {
+			// While drawing or measuring, a right-click only goes back to the
+			// cursor, as in TradingView: a menu left empty does not open.
+			if a.tool != "" || cl.creating != nil || cl.ruler.state == rulerFollows {
+				a.on(cl, a.putDown)
+				refreshPointer()
+				box.Repaint()
+				return
+			}
 			a.on(cl, func() {
 				price := math.NaN()
 				a.menuDrawing = 0
 				if hx >= 0 && hy >= 0 && hx < a.plotW && hy < a.plotH && a.shown.hi > a.shown.lo {
 					price = a.roundPrice(a.symbol, a.shown.at(hy, a.axis))
-					if a.tool == "" && a.creating == nil {
-						if d, _ := a.hitDrawing(a.mapper(), hx, hy); d != nil {
-							a.menuDrawing, a.sel = d.ID, d.ID
-						}
+					if d, _ := a.hitDrawing(a.mapper(), hx, hy); d != nil {
+						a.menuDrawing, a.sel = d.ID, d.ID
 					}
 				}
 				a.chartMenu(m, price, hx, hy)

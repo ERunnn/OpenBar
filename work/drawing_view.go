@@ -1025,8 +1025,21 @@ func (a *application) drawingWidth(t *ui.Theme, k palette, d *drawing) {
 	})
 }
 
-// drawingShortcuts: Escape puts the tool down, drops what is half drawn (a
-// path is kept as far as it was placed) and unselects; Enter ends a path;
+// putDown puts the tool down, drops what is half drawn (a path is kept as
+// far as it was placed) and unselects.
+func (a *application) putDown() {
+	defer a.publishUI()
+	a.clearRuler()
+	if d := a.creating; d != nil && d.Kind == "path" { // kept as far as it was placed
+		a.endPath()
+	}
+	a.creating, a.tool, a.sel = nil, "", 0
+	if a.drag == dragCreate || a.drag == dragDrawing {
+		a.drag = dragNone
+	}
+}
+
+// drawingShortcuts: Escape puts the tool down (putDown); Enter ends a path;
 // Delete and Backspace delete the selected drawing; Cmd+Z, Cmd+Y, Cmd+C
 // and Cmd+V (Ctrl on Windows) undo, redo, copy and paste drawings. A text
 // input with the focus takes all of those keys first, so typing edits text.
@@ -1037,16 +1050,8 @@ func (a *application) drawingShortcuts() {
 	}
 	if (a.creating != nil || a.tool != "" || a.sel != 0 || a.ruler.state != rulerOff || a.stratPick != nil) && !a.replay.picking {
 		keyDrawEsc.on(func() {
-			defer a.publishUI()
-			a.clearRuler()
 			a.pickStrategyTrade(nil)
-			if d := a.creating; d != nil && d.Kind == "path" { // kept as far as it was placed
-				a.endPath()
-			}
-			a.creating, a.tool, a.sel = nil, "", 0
-			if a.drag == dragCreate || a.drag == dragDrawing {
-				a.drag = dragNone
-			}
+			a.putDown()
 		})
 	}
 	if d := a.creating; d != nil && d.Kind == "path" {

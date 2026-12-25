@@ -4,6 +4,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -517,4 +518,43 @@ func TestDrawingShots(t *testing.T) {
 	click(t, tt, "文字")
 	clickPlot(tt, a, 700, 400)
 	shot(t, tt, "drawings-text")
+}
+
+// A right-click while drawing or measuring goes back to the cursor and opens
+// no menu (#214); the next one opens it.
+func TestRightClickPutsTheToolDown(t *testing.T) {
+	for _, tc := range []struct {
+		name, tool string
+		clicks     [][2]float32
+		kept       int // the points of the drawing kept, 0 for none
+	}{
+		{"tool in hand", "趋势线", nil, 0},
+		{"half a line", "趋势线", [][2]float32{{300, 250}}, 0},
+		{"a path", "路径", [][2]float32{{300, 250}, {400, 200}, {500, 260}}, 3},
+		{"a measure", "测量", [][2]float32{{300, 250}}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := testApp()
+			a.set.StayDrawing = true
+			tt := newTester(a, true)
+			clickTool(t, tt, tc.tool)
+			for _, p := range tc.clicks {
+				tt.Advance(time.Second)
+				clickPlot(tt, a, p[0], p[1])
+			}
+			p := testPoint(win(a, 600, 150))
+			tt.RightClickAt(p)
+			tt.Frame()
+			if a.tool != "" || a.creating != nil || a.ruler.state != rulerOff || tt.Menu() != nil {
+				t.Fatalf("tool %q, creating %v, ruler %v, menu %v", a.tool, a.creating, a.ruler.state, tt.Menu())
+			}
+			if ds := drawings(a); tc.kept == 0 && len(ds) != 0 || tc.kept != 0 && (len(ds) != 1 || len(ds[0].Pts) != tc.kept) {
+				t.Fatalf("kept %+v, want %d points", ds, tc.kept)
+			}
+			tt.RightClickAt(p)
+			if !slices.Contains(tt.Menu(), "重置图表") {
+				t.Fatalf("the next right-click's menu: %v", tt.Menu())
+			}
+		})
+	}
 }
