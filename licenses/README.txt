@@ -15,4 +15,5 @@ golang.org/x/crypto              v0.57.0    golang.org/x/crypto/
 golang.org/x/image               v0.46.0    golang.org/x/image/
 golang.org/x/sys                 v0.50.0    golang.org/x/sys/
 golang.org/x/text                v0.43.0    golang.org/x/text/
+https://www.tradingview.com/script/xYaiqwD8-Auto-Trendline-Indicator-based-on-fractals/ 2023-02-08 ported/auto-trendline/（移植的指标，改写为 Pine v6 并有修改，源码是 work/indicators/trendlines.pine）
 https://github.com/zadescoxp/order-flow-screener d65197f    ported/order-flow-screener/（移植的代码，由 TypeScript 改写为 Go 并有修改）

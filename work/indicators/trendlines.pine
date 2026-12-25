@@ -1,5 +1,6 @@
 // This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © DojiEmoji — adapted for OpenBar's Pine v6 engine.
+// Ported from https://www.tradingview.com/script/xYaiqwD8-Auto-Trendline-Indicator-based-on-fractals/
 
 //@version=6
 indicator("自动趋势线", "Trendlines", overlay = true, max_lines_count = 500)
@@ -99,8 +100,11 @@ float yDn = mDn * (bar_index - iRecentDn1) + recentDn1
 float mUp = getSlope(iRecentUp2, recentUp2, iRecentUp1, recentUp1)
 float yUp = mUp * (bar_index - iRecentUp1) + recentUp1
 
-bool crossUpper = ta.cross(close, yUp)
-bool crossLower = ta.cross(close, yDn)
+// 前一根也按当前这条线算：分形换线时，价格没有穿过线就不算交叉。
+crossed(float y, float m) =>
+    close > y and close[1] <= y - m or close < y and close[1] >= y - m
+bool crossUpper = crossed(yUp, mUp)
+bool crossLower = crossed(yDn, mDn)
 plotshape(showCrosses and crossUpper, title = "上轨交叉", style = shape.xcross, location = location.belowbar, color = color.new(color.blue, 50), size = size.small)
 plotshape(showCrosses and crossLower, title = "下轨交叉", style = shape.xcross, location = location.abovebar, color = color.new(#F23645, 50), size = size.small)
 
