@@ -348,7 +348,8 @@ func (a *application) drawScript(cv canvas, ind *indicator, k *indKind, s *serie
 		drawTables(cv, ind, s.drawingObjects().tables)
 	}
 	if vm.Strategy != nil && cv.main {
-		a.drawStrategyTrades(cv, ind, s, vm.Strategy)
+		a.drawStrategyTrades(cv, ind, s, a.strategyShown(ind, vm.Strategy))
+		a.drawPickedTrade(cv, ind, s, vm.Strategy)
 	}
 }
 
@@ -414,15 +415,22 @@ func (a *application) drawStrategyTrades(cv canvas, ind *indicator, s *series, r
 		sideLabel = lang.T("空")
 	}
 	ey := cv.mid(cv.y(res.PosAvgPrice))
+	right := r.X + r.W
+	if last := res.FirstBar + len(res.EquityCurve) - 1; last < s.n-1 { // a range ending before the chart does
+		right = min(right, cv.x(last))
+	}
 	if ey >= r.Y && ey <= r.Y+r.H {
 		x0 := max(r.X, cv.x(res.PosEntryBar))
+		if x0 >= right {
+			return
+		}
 		if x0 < r.X+r.W {
-			dash(p, x0, ey, r.X+r.W, ey, max(cv.px, 1.25), posCol.Alpha(0.85), "")
+			dash(p, x0, ey, right, ey, max(cv.px, 1.25), posCol.Alpha(0.85), "")
 		}
 		sp := span(sideLabel+" "+a.commaPrice(a.symbol, res.PosAvgPrice), 11, onColor(posCol), 600)
 		tw, _ := paintTextSize(p, 0, sp)
 		pw, ph := tw+12, float32(19)
-		rx := max(r.X+8, r.X+r.W-pw-8)
+		rx := max(r.X+8, right-pw-8)
 		ry := min(max(ey-ph/2, r.Y+4), r.Y+r.H-ph-4)
 		p.Fill(ui.Rect{X: rx, Y: ry, W: pw, H: ph}, posCol, 3)
 		label(p, rx+6, ry+ph/2, sp, alignStart)

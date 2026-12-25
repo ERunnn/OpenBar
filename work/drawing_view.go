@@ -1035,10 +1035,11 @@ func (a *application) drawingShortcuts() {
 	if a.modalOpen() || a.typing() {
 		return
 	}
-	if (a.creating != nil || a.tool != "" || a.sel != 0 || a.ruler.state != rulerOff) && !a.replay.picking {
+	if (a.creating != nil || a.tool != "" || a.sel != 0 || a.ruler.state != rulerOff || a.stratPick != nil) && !a.replay.picking {
 		keyDrawEsc.on(func() {
 			defer a.publishUI()
 			a.clearRuler()
+			a.pickStrategyTrade(nil)
 			if d := a.creating; d != nil && d.Kind == "path" { // kept as far as it was placed
 				a.endPath()
 			}

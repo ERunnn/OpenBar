@@ -76,17 +76,21 @@ func (a *application) strategyFill() strategyFill {
 func (a *application) chooseStrategyRange(preset, from, to string) {
 	defer a.publishUI()
 	r := &a.stratRange
-	r.Preset, r.From, r.To, r.chosen = preset, from, to, true
+	r.Preset, r.From, r.To, r.chosen = preset, from, to, preset != strategyRangeAll
 	a.olderFailed, a.olderFails = time.Time{}, 0
 	bars, _ := a.displayBars()
 	a.strategyRangeBounds(bars)
 	a.historyChanged()
+	a.refreshIndicator()
 }
 
 // strategyPreset is the preset the report shows as picked: none while the
 // default one reaches back past the bars loaded, for a click to fetch them.
 func (a *application) strategyPreset() string {
 	r := &a.stratRange
+	if r.Preset == strategyRangeAll {
+		return r.Preset
+	}
 	bars, _ := a.displayBars()
 	if from, _, ok := a.strategyRangeBounds(bars); ok && !r.chosen && len(bars) > 0 && !from.After(dayIn(bars[0].T, time.Local)) {
 		return ""

@@ -232,6 +232,7 @@ type application struct {
 	stratMenu  bool
 	stratID    int64
 	stratRange strategyRangeState // backtest date range and its cached result
+	stratPick  *strategyPick      // the trade picked in the report
 	scr        screenerState
 	mkt        mktState
 	ob         orderBookState

@@ -329,7 +329,7 @@ func (a *application) legendRow(t *ui.Theme, k palette, ind *indicator, kind *in
 		if !ind.Hidden && kind.broken == "" && kind.key != "vpvr" {
 			s = a.seriesFor(ind)
 			if kind.script != nil && kind.script.IsStrategy && s != nil && s.vm != nil && s.vm.Strategy != nil {
-				a.strategyLegendPill(t, k, id, kind, s.vm.Strategy)
+				a.strategyLegendPill(t, k, id, kind, a.strategyShown(ind, s.vm.Strategy))
 			}
 		}
 		// Why the script stopped on the chart's data and inputs as they are
@@ -1110,6 +1110,10 @@ func (a *application) openIndicator(id int64) {
 	defer a.publishUI()
 	if ind := a.indicatorByID(id); ind != nil {
 		a.indEdit, a.indBefore, a.indDialog, a.indEditing, a.indTab = id, cloneIndicator(*ind), true, true, 0
+		if kind, ok := kindOf(ind.Kind); ok && strategyKindUsable(kind) && a.stratID != id {
+			a.stratID = id // its settings show the report's figures
+			a.refreshIndicator()
+		}
 	}
 }
 
