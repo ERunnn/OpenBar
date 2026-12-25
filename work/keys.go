@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"runtime"
@@ -154,7 +155,7 @@ func (f fixedKey) on(fn func()) {
 	}
 }
 
-// String writes f's keys, as the 快捷键 page and the tips show them.
+// String writes f's keys, as the tips show them.
 func (f fixedKey) String() string {
 	if f.span {
 		return f.keys[0].String() + " – " + f.keys[len(f.keys)-1].String()
@@ -275,10 +276,34 @@ func (a *application) keysPage(t *ui.Theme, k palette) {
 		ui.Text(lang.T(g.name)).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(t.TextMuted), s.Padding(10, 0, 2, 0))
 		for _, f := range g.keys {
 			keyRow(f.name, func() {
-				ui.Text(f.String()).Style(s.FontSize(13), s.TextColor(t.TextMuted), s.SingleLine(true))
+				keys, between := f.keys, "/"
+				if f.span {
+					keys, between = []ui.KeyShortcut{f.keys[0], f.keys[len(f.keys)-1]}, "–"
+				}
+				for i, key := range keys {
+					if i > 0 {
+						ui.Text(between).Style(s.FontSize(12), s.TextColor(t.TextMuted))
+					}
+					keycap(t, k, key)
+				}
 			})
 		}
 	}
+}
+
+// keyWords are the keys a cap names in a word: the Mac's signs for them, ⎋ ⌫,
+// are not on every keyboard.
+var keyWords = map[ui.KeyShortcut]string{
+	chord(0, ui.KeyEscape): "Esc", chord(0, ui.KeyEnter): "Enter", chord(0, ui.KeyDelete): "Delete", chord(0, ui.KeyBackspace): "Backspace",
+}
+
+// keycap is a key drawn as one on a keyboard, its lower edge thicker. It only
+// shows: it takes no click.
+func keycap(t *ui.Theme, k palette, key ui.KeyShortcut) {
+	text := cmp.Or(keyWords[key], key.String())
+	ui.Row().Style(s.Height(26), s.MinWidth(30), s.Padding(0, 8), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Radius(5), s.Background(k.field), s.BorderColor(k.line), s.BorderWidth(1, 1, 2, 1)).Children(func() {
+		ui.Text(text).Style(s.FontSize(12), s.FontWeight(500), s.TextColor(t.Text), s.SingleLine(true))
+	})
 }
 
 // keyTaken is the name of what k already does other than c, "" for nothing.
