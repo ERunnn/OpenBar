@@ -56,6 +56,7 @@ type Script struct {
 	nstr              int
 	arrays            bool  // it makes arrays
 	arrSlots          []int // the var buffers that hold arrays: what they reach lives on to the next bar
+	arrHistSlots      []int
 	objects           bool  // it makes labels, lines, boxes, points or objects of its own types
 	points            bool  // points
 	udts              bool  // objects of its own types
