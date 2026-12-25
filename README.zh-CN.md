@@ -189,7 +189,7 @@ Binance 永续入场单的保护单在成交后另行提交。待保护记录保
 - **macOS 13 及以上**：Apple 芯片下载 `OpenBar-v0.20.7-macos-arm64.dmg`，Intel 下载 `OpenBar-v0.20.7-macos-amd64.dmg`，将 `OpenBar.app` 拖进「应用程序」再打开。
 - **Windows 10 / 11（x64）**：下载 `OpenBar-v0.20.7-windows-x64.zip`，解压到有写入权限的文件夹（如桌面或 `D:\OpenBar`，勿放 `Program Files` 以免影响自动更新），双击 `OpenBar.exe` 即可运行。
 - **Linux（x64，GTK 4.14 及以上）**：安装 `OpenBar-v0.20.7-linux-amd64.deb`（Debian 13+、Ubuntu 24.04+）或 `OpenBar-v0.20.7-linux-amd64.rpm`（Fedora、openSUSE），会自动装好 GTK 并提供 `openbar` 命令；Arch Linux 下载 `PKGBUILD` 后运行 `makepkg -si`；也可以运行 `curl -fsSL https://github.com/margbug01/OpenBar/releases/latest/download/install.sh | sh` 装到当前用户的 `~/.local`，这样应用内更新可用。deb / rpm / PKGBUILD 安装的版本不在应用内更新，随新的安装包升级。
-- **界面语言与自动更新**：默认随系统语言自动切换简体中文或 English（「设置 › 版面 › 语言」可手动改）。软件启动及每 12 小时自动检查 GitHub 新版，支持在「设置 › 关于」一键校验签名并增量更新重启。
+- **界面语言与自动更新**：默认随系统语言自动切换简体中文或 English（「设置 › 外观 › 语言」可手动改）。软件启动及每 12 小时自动检查 GitHub 新版，支持在「设置 › 关于」一键校验签名并增量更新重启。
 
 ### MetaTrader 5
 
@@ -342,7 +342,7 @@ CME 实时行情需要交易所付费授权，公开免费源（Yahoo、TradingV
 <details>
 <summary><b>交易日分隔线与「一天的起点」怎么设置？</b></summary>
 
-在「设置 › 版面 › 交易日分隔线」可开关并调整颜色、线型与线宽。期货（纽约 18:00）、美股（纽约 9:30）、外汇（伦敦 0:00）按各自交易时段画线；OANDA 和 biquote 的贵金属、指数 CFD、美油和天然气（以及 OANDA 的铜）按纽约 18:00 的交易时段画线（冬令时即东八区早上 7 点），布伦特原油（UKOIL、BCOUSD）和 biquote 的 LME 工业金属（铜、铝、锌、铅、镍）按伦敦 01:00 开盘画线（冬令时即东八区 09:00），货币对按各自日线开盘切日（OANDA 伦敦 0:00、biquote UTC 0:00）；加密货币可在「设置 › 坐标 › 一天的起点」选择按图表时区 0 点或 UTC 0 点切日。
+在「设置 › 图表 › 交易日分隔线」可开关并调整颜色、线型与线宽。期货（纽约 18:00）、美股（纽约 9:30）、外汇（伦敦 0:00）按各自交易时段画线；OANDA 和 biquote 的贵金属、指数 CFD、美油和天然气（以及 OANDA 的铜）按纽约 18:00 的交易时段画线（冬令时即东八区早上 7 点），布伦特原油（UKOIL、BCOUSD）和 biquote 的 LME 工业金属（铜、铝、锌、铅、镍）按伦敦 01:00 开盘画线（冬令时即东八区 09:00），货币对按各自日线开盘切日（OANDA 伦敦 0:00、biquote UTC 0:00）；加密货币可在「设置 › 坐标 › 一天的起点」选择按图表时区 0 点或 UTC 0 点切日。
 
 </details>
 

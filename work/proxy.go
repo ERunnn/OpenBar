@@ -216,7 +216,7 @@ func (a *application) networkPage(t *ui.Theme, k palette) {
 			field("主机", "proxy-host", "127.0.0.1", &p.Host, false)
 			field("端口", "proxy-port", "7890", &p.Port, false)
 			field("用户名", "proxy-user", lang.T("没有就留空"), &p.User, false)
-			field("代理密码", "proxy-pass", lang.T("没有就留空"), &p.Pass, true)
+			field("密码", "proxy-pass", lang.T("没有就留空"), &p.Pass, true)
 		}
 	})
 	test := modelValue(a, func() proxyTest { return a.proxyTest })
@@ -235,7 +235,7 @@ func (a *application) networkPage(t *ui.Theme, k palette) {
 			return k.down
 		}))
 	})
-	ui.Column().Style(s.Width(s.Fill), s.Padding(4, 0, 0, 162), s.Gap(6)).Children(func() {
+	rowHint(func() {
 		where := "密码存在这台电脑的设置文件里，不会进导出和同步。"
 		if vault != nil {
 			where = "密码存在系统凭据库里，不会进导出和同步。"

@@ -749,7 +749,7 @@ func TestSettingsPagesGroupTheirSettings(t *testing.T) {
 	for page, want := range map[string][]string{
 		"外观": {"主题", "语言", "界面缩放", "自选列表"},
 		"坐标": {"时区", "一天的起点", "日期格式", "时间格式", "坐标文字"},
-		"图表": {"背景", "十字光标", "商品名称和周期", "开高低收"},
+		"图表": {"背景", "十字光标", "品种名称和周期", "开高低收"},
 	} {
 		openSettings(t, tt, page)
 		for _, label := range want {

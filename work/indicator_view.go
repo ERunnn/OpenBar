@@ -1292,7 +1292,7 @@ func (a *application) indicatorInputsPage(t *ui.Theme, kind *indKind, ind *indic
 		row("偏移", func() {
 			offsetValue := ui.NewSignal(ind.Offset)
 			ui.NumberInput(offsetValue, -maxOffset, maxOffset, 1).OnChange(func() { ind.Offset = offsetValue.Peek(); a.cell.repaintData() }).Key("ind-offset-"+id).Style(mygostyle.Width(170), mygostyle.NoShrink(true)).Label(lang.F("%s 偏移", kind.short))
-			ui.Text(lang.T("根K线")).Style(mygostyle.FontSize(13), mygostyle.TextColor(t.TextMuted))
+			ui.Text(lang.T("根 K 线")).Style(mygostyle.FontSize(13), mygostyle.TextColor(t.TextMuted))
 		})
 	}
 	if !hasParams && !kind.source && !kind.offset {

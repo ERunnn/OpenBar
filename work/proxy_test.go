@@ -197,7 +197,7 @@ func TestProxySettingsPage(t *testing.T) {
 	tt.Frame()
 	click(t, tt, "跟随系统")
 	click(t, tt, "SOCKS5")
-	for label, text := range map[string]string{"主机": "127.0.0.1", "端口": "7890", "用户名": "me", "代理密码": "s3cret"} {
+	for label, text := range map[string]string{"主机": "127.0.0.1", "端口": "7890", "用户名": "me", "密码": "s3cret"} {
 		field, ok := tt.AccessByRole(ui.RoleTextField, label)
 		if !ok {
 			t.Fatal("no field", label)
