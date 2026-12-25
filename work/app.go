@@ -323,7 +323,7 @@ type application struct {
 	indAlertPrev    map[int64]float64
 	indAlertSeen    map[int64]bool
 	evaluatedAlerts []priceAlert
-	indAlertSeries  map[int64]*series
+	indAlertSeries  map[int64][]*series
 	alertID         int64
 	webhookHTTP     *http.Client // posts the alerts' webhooks
 
@@ -423,7 +423,7 @@ func newApplication(set settings, file string, bin market.Binance, post func(fun
 		liqs:           map[string]*liqFeed{},
 		indAlertPrev:   map[int64]float64{},
 		indAlertSeen:   map[int64]bool{},
-		indAlertSeries: map[int64]*series{},
+		indAlertSeries: map[int64][]*series{},
 		webhookHTTP:    &http.Client{Timeout: 15 * time.Second},
 		scripts:        newScriptFetcher(),
 		news:           newsState{HTTP: bin.HTTP, URL: yahooNewsURL},
