@@ -426,7 +426,7 @@ func (a *application) candlesPage(t *ui.Theme, k palette) {
 			a.cell.repaintData()
 		})
 	})
-	def := paletteFor(t.Dark)
+	def := st.palette(t.Dark)
 	bodyColors := func() (s.Color, s.Color) { return def.up, def.down }
 	barColors := func() (s.Color, s.Color) { return st.Up.or(def.up), st.Down.or(def.down) }
 	a.checkRow(&st.Body, "实体", func() { a.upDown("实体", &st.Up, &st.Down, bodyColors) })

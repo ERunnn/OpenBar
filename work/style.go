@@ -57,7 +57,7 @@ type style struct {
 	Clock12      bool
 
 	// 版面
-	Theme                   string // "", "light", "dark"
+	Theme                   string // "", "light", "dark", "black"
 	Background              hexColor
 	VertGrid, HorzGrid      bool
 	VertColor, HorzColor    hexColor
@@ -371,7 +371,7 @@ var applyTheme = func(key string) {
 	switch key {
 	case "light":
 		src = mygo.ThemeLight
-	case "dark":
+	case "dark", "black":
 		src = mygo.ThemeDark
 	}
 	mygo.Theme.SetSource(src)
@@ -387,7 +387,7 @@ var (
 	buttonModes = []option{{"", "鼠标移到价格坐标上时显示"}, {"always", "总是显示"}, {"never", "总是隐藏"}}
 	lastPrices  = []option{{"", "价格标签和价格线"}, {"value", "只显示价格标签"}, {"line", "只显示价格线"}, {"none", "隐藏"}}
 	clocks      = []option{{"", "24 小时"}, {"12", "12 小时"}}
-	themes      = []option{{"", "跟随系统"}, {"light", "浅色"}, {"dark", "深色"}}
+	themes      = []option{{"", "跟随系统"}, {"light", "浅色"}, {"dark", "深色"}, {"black", "纯黑"}}
 	watchPlaces = []option{{"", "放在图表右边"}, {"bottom", "放在图表下方"}, {"window", "独立窗口"}, {"hidden", "隐藏"}}
 	crossStyles = []option{{"", "虚线"}, {"dotted", "点线"}, {"solid", "实线"}}
 	lineWidths  = []option{{"1", "1 像素"}, {"2", "2 像素"}, {"3", "3 像素"}, {"4", "4 像素"}}

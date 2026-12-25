@@ -318,6 +318,8 @@ func (a *application) drawStylePage(t *ui.Theme, k palette, d *drawing) {
 	case hasLevels(d.Kind):
 		if d.Kind == "fib" {
 			a.triCheck(key("趋势线"), "趋势线（两点之间的虚线）", &d.Trend, true)
+		} else if d.Kind == "fib_ext" {
+			a.triCheck(key("趋势线"), "趋势线（三点之间的虚线）", &d.Trend, true)
 		}
 		lineRow("档位线")
 	default:
@@ -358,7 +360,7 @@ func (a *application) drawStylePage(t *ui.Theme, k palette, d *drawing) {
 		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.MinHeight(40), mygostyle.Gap(12), mygostyle.Align(mygostyle.Center)).Children(func() {
 			onValue := ui.NewSignal(on)
 			ui.Checkbox(onValue, lang.T("背景")).OnChange(func() { d.Back = triOf(onValue.Peek()) }).OnChange(a.previewDrawing).Key(key("背景")).Label(lang.T("背景")).Style(mygostyle.Width(150), mygostyle.NoShrink(true))
-			if d.Kind == "fib" || d.Kind == "fib_channel" || d.Kind == "avwap" {
+			if d.Kind == "fib" || d.Kind == "fib_ext" || d.Kind == "fib_channel" || d.Kind == "avwap" {
 				o := strconv.FormatFloat(float64(fibOpacity(d)), 'f', -1, 32)
 				a.dropdown("背景不透明度", opacities, o, func(v string) { d.Opacity, _ = strconv.ParseFloat(v, 64) }).Style(mygostyle.Width(96), mygostyle.MinWidth(96)).Tooltip(lang.T("不透明度"))
 			} else {
@@ -384,8 +386,8 @@ func (a *application) drawStylePage(t *ui.Theme, k palette, d *drawing) {
 	}
 }
 
-// fibSettings are a retracement's, a Fibonacci channel's and a Gann box's:
-// their levels, how they read, and which way they run.
+// fibSettings are a retracement's, an extension's, a Fibonacci channel's and
+// a Gann box's: their levels, how they read, and which way they run.
 func (a *application) fibSettings(t *ui.Theme, k palette, d *drawing, key func(string) string) {
 	a.boolCheck(key("反转"), "反转（0 和 1 对调）", &d.Reverse)
 	a.triCheck(key("价格"), "显示价格", &d.Stats, true)

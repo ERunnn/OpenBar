@@ -182,7 +182,7 @@ func tradingAccountMode(cfg trading.Config) string {
 }
 
 func sameTradingProfile(a, b trading.Config) bool {
-	return a.Exchange == b.Exchange && a.Market == b.Market && a.Demo == b.Demo && tradingAccountMode(a) == tradingAccountMode(b)
+	return a.Exchange == b.Exchange && a.Market == b.Market && a.Demo == b.Demo && a.Site == b.Site && tradingAccountMode(a) == tradingAccountMode(b)
 }
 
 // tradingProfileGroup is the set of saved venues represented by one top tab.
@@ -354,8 +354,8 @@ func coinbaseGroupExchange(market trading.Market) trading.Exchange {
 
 // apiApplyLink returns the official API-key management page for an exchange.
 // Kraken spot and Futures use the same Kraken key page.
-func apiApplyLink(ex trading.Exchange) (string, string) {
-	switch ex {
+func apiApplyLink(cfg trading.Config) (string, string) {
+	switch cfg.Exchange {
 	case trading.Binance:
 		return "Binance API 管理", "https://www.binance.com/en/my/settings/api-management"
 	case trading.OKX:
@@ -363,6 +363,9 @@ func apiApplyLink(ex trading.Exchange) (string, string) {
 	case trading.Bitget:
 		return "Bitget API 管理", "https://www.bitget.com/promotion/bitget-api"
 	case trading.Bybit:
+		if cfg.Site == trading.SiteEU {
+			return "Bybit 欧洲站 API 管理", "https://www.bybit.eu/app/user/api-management"
+		}
 		return "Bybit API 管理", "https://bybit.com/my/account/api"
 	case trading.Gate:
 		return "Gate API 管理", "https://www.gate.io/myaccount/apiv3"
@@ -389,6 +392,9 @@ func (a *application) chooseTradingProfile(exchange trading.Exchange, market tra
 	if exchange == trading.Bitget && s.Config.Exchange == trading.Bitget {
 		cfg.AccountMode = s.Config.AccountMode
 	}
+	if exchange == s.Config.Exchange {
+		cfg.Site = s.Config.Site
+	}
 	a.selectTradingProfile(cfg)
 }
 
@@ -414,9 +420,19 @@ func (a *application) chooseTradingAccountMode(mode string) {
 	a.selectTradingProfile(trading.Config{Exchange: trading.Bitget, Market: s.Config.Market, Demo: s.Config.Demo, AccountMode: mode})
 }
 
+// chooseTradingSite switches a Bybit account between bybit.com and bybit.eu,
+// each with accounts and keys of its own.
+func (a *application) chooseTradingSite(site string) {
+	s := &a.trading
+	a.selectTradingProfile(trading.Config{Exchange: trading.Bybit, Market: s.Config.Market, Demo: s.Config.Demo, Site: site})
+}
+
 func (a *application) selectTradingProfile(cfg trading.Config) {
 	defer a.publishUI()
 	s := &a.trading
+	if cfg.Site == trading.SiteEU {
+		cfg.Market = trading.Spot
+	}
 	for _, p := range s.Profiles {
 		if cfg.ID != "" && trading.ProfileID(p) == cfg.ID || cfg.ID == "" && sameTradingProfile(p, cfg) {
 			cfg = p
@@ -447,6 +463,8 @@ func (a *application) selectTradingProfile(cfg trading.Config) {
 	} else if cfg.Exchange == trading.Hyperliquid && cfg.Market == trading.Spot {
 		// Hyperliquid's tradable spot book is USDC-quoted (PURR/USDC).
 		s.Symbol = "PURRUSDC"
+	} else if cfg.Site == trading.SiteEU {
+		s.Symbol = "BTCUSDC"
 	} else {
 		s.Symbol = "BTCUSDT"
 	}
@@ -551,7 +569,7 @@ func (a *application) deleteTradingProfile() {
 		}
 	}
 	s.Profiles = profiles
-	a.selectTradingProfile(trading.Config{Exchange: s.Config.Exchange, Market: s.Config.Market, AccountMode: s.Config.AccountMode, Demo: s.Config.Demo})
+	a.selectTradingProfile(trading.Config{Exchange: s.Config.Exchange, Market: s.Config.Market, AccountMode: s.Config.AccountMode, Site: s.Config.Site, Demo: s.Config.Demo})
 	a.realProfilesChanged()
 	s.Message = lang.T("账户及其密钥已删除")
 }
@@ -584,7 +602,7 @@ func (a *application) newTradingProfile() {
 		s.Message = err.Error()
 		return
 	}
-	a.selectTradingProfile(trading.Config{ID: id, Exchange: s.Config.Exchange, Market: s.Config.Market, AccountMode: s.Config.AccountMode, Demo: s.Config.Demo})
+	a.selectTradingProfile(trading.Config{ID: id, Exchange: s.Config.Exchange, Market: s.Config.Market, AccountMode: s.Config.AccountMode, Site: s.Config.Site, Demo: s.Config.Demo})
 }
 
 func (a *application) setDefaultTradingProfile() {
@@ -688,6 +706,9 @@ func tradingAccountKind(c trading.Config) string {
 			mode = lang.T("UTA 统一账户（v3）")
 		}
 		kind += " · " + mode
+	}
+	if c.Site == trading.SiteEU {
+		kind += " · " + lang.T("欧洲站")
 	}
 	return kind
 }
@@ -1001,7 +1022,7 @@ func (a *application) tradingDialog(t *ui.Theme, k palette) {
 			ui.ScrollView().Key("trade-body").Style(mygostyle.Grow(1), mygostyle.Width(mygostyle.Fill), mygostyle.MinHeight(0)).Children(func() {
 				ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(18, 24, 20, 24), mygostyle.Gap(12)).Children(func() {
 					tradeRegion(a, func() tradePageState {
-						return tradePageState{s.Tab, s.Config.ID, s.Config.Exchange, s.Config.Market, s.Config.Demo, s.Config.AccountMode, s.Side, s.Kind, s.MarginMode, s.PositionSide, s.QuantityUnit, s.History, s.Busy, s.Pending, firstTradeRow(s.Profiles)}
+						return tradePageState{s.Tab, s.Config.ID, s.Config.Exchange, s.Config.Market, s.Config.Demo, s.Config.AccountMode, s.Config.Site, s.Side, s.Kind, s.MarginMode, s.PositionSide, s.QuantityUnit, s.History, s.Busy, s.Pending, firstTradeRow(s.Profiles)}
 					}, func() {
 						if s.Pending != nil {
 							a.tradeConfirmation(t, k)
@@ -1050,14 +1071,14 @@ type tradeFooterState struct {
 	message       string
 }
 type tradePageState struct {
-	tab, id                                         string
-	exchange                                        trading.Exchange
-	market                                          trading.Market
-	demo                                            bool
-	accountMode, side, kind, margin, position, unit string
-	history, busy                                   bool
-	pending                                         *tradeAction
-	profiles                                        *trading.Config
+	tab, id                                               string
+	exchange                                              trading.Exchange
+	market                                                trading.Market
+	demo                                                  bool
+	accountMode, site, side, kind, margin, position, unit string
+	history, busy                                         bool
+	pending                                               *tradeAction
+	profiles                                              *trading.Config
 }
 
 func firstTradeRow[T any](rows []T) *T {
@@ -1218,10 +1239,21 @@ func (a *application) tradeConfigView(t *ui.Theme, k palette) {
 			tradeField(t, "账户名称", func() {
 				a.tradeTextInput(k, "trade-profile-name", "账户名称", &s.Config.Name, false, s.Busy).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
 			})
+			if s.Config.Exchange == trading.Bybit {
+				tradeField(t, "站点", func() {
+					sites := []tradeOption{{"", lang.T("国际站 bybit.com")}, {trading.SiteEU, lang.T("欧洲站 bybit.eu")}}
+					tradeSegments(t, k, "trade-site", sites, s.Config.Site, s.Busy, a.chooseTradingSite)
+				})
+				if s.Config.Site == trading.SiteEU {
+					ui.Text(lang.T("欧洲站的账户和 API 密钥是单独的，只有现货，交易对以 USDC、EUR 或 PLN 计价，没有 USDT。")).Style(mygostyle.FontSize(12), mygostyle.TextColor(t.TextMuted), mygostyle.Padding(0, 0, 0, 108))
+				}
+			}
 			tradeField(t, "市场", func() {
 				markets := []tradeOption{{string(trading.Spot), lang.T("现货")}, {string(trading.Perpetual), lang.T("USDT 永续")}}
 				if s.Config.Exchange == trading.Exness {
 					markets = []tradeOption{{string(trading.Perpetual), marketName(s.Config)}}
+				} else if s.Config.Site == trading.SiteEU {
+					markets = markets[:1]
 				}
 				tradeSegments(t, k, "trade-market", markets, string(s.Config.Market), s.Busy, func(m string) {
 					a.chooseTradingProfile(s.Config.Exchange, trading.Market(m), s.Config.Demo)
@@ -1280,7 +1312,7 @@ func (a *application) tradeConfigView(t *ui.Theme, k palette) {
 					a.tradeTextInput(k, "trade-passphrase", "API Passphrase", &s.Config.Passphrase, true, s.Busy).Style(mygostyle.Grow(1), mygostyle.MinWidth(0))
 				})
 			}
-			if label, url := apiApplyLink(s.Config.Exchange); url != "" {
+			if label, url := apiApplyLink(s.Config); url != "" {
 				ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(5), mygostyle.Align(mygostyle.Center), mygostyle.Padding(4, 0, 0, 108)).Children(func() {
 					ui.Text(lang.T("还没有 API Key？")).Style(mygostyle.FontSize(12), mygostyle.TextColor(t.TextMuted))
 					ui.Link(lang.T("申请 API")+" · "+lang.T(label), url)
@@ -1333,6 +1365,10 @@ func (a *application) tradeAccountRow(t *ui.Theme, k palette, p trading.Config, 
 func tradeSymbolExample(cfg trading.Config) string {
 	example := "BTCUSDT"
 	switch cfg.Exchange {
+	case trading.Bybit:
+		if cfg.Site == trading.SiteEU {
+			example = "BTCUSDC"
+		}
 	case trading.OKX:
 		example = "BTC-USDT"
 		if cfg.Market == trading.Perpetual {
@@ -1358,13 +1394,7 @@ func tradeSymbolExample(cfg trading.Config) string {
 // an example of how the exchange writes it.
 func (a *application) tradeSymbolInput(t *ui.Theme, k palette) {
 	s := &a.trading
-	example := "BTCUSDT"
-	if s.Config.Exchange == trading.OKX {
-		example = "BTC-USDT"
-		if s.Config.Market == trading.Perpetual {
-			example = "BTC-USDT-SWAP"
-		}
-	}
+	example := tradeSymbolExample(s.Config)
 	a.tradeTextInput(k, "trade-symbol", "交易所原生品种代码", &s.Symbol, false, s.Busy).Placeholder(example).Style(mygostyle.Width(200))
 	ui.Text(lang.F("代码示例：%s", example)).Style(mygostyle.FontSize(12), mygostyle.TextColor(t.TextMuted), mygostyle.SingleLine(true))
 }
@@ -1749,7 +1779,7 @@ func tradeQuoteCurrency(symbol string) string {
 	s := normalizeTradeQuoteKey(symbol)
 	// Longer quotes are matched first so USD1, GUSD and RLUSD do not fall
 	// into USD; Gate quotes pairs in all of these.
-	for _, cur := range []string{"USDT", "USDC", "FDUSD", "USD1", "GUSD", "RLUSD", "USD", "BTC", "ETH", "BNB", "EUR", "TRY", "DAI"} {
+	for _, cur := range []string{"USDT", "USDC", "FDUSD", "USD1", "GUSD", "RLUSD", "USD", "BTC", "ETH", "BNB", "EUR", "PLN", "TRY", "DAI"} {
 		if strings.HasSuffix(s, cur) && s != cur {
 			return cur
 		}

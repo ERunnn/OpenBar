@@ -35,9 +35,22 @@ func paletteFor(dark bool) palette {
 // chartPalette is the theme's palette as the chart's style colors it: its
 // candles, and up and down as text and lines read them on its background.
 func chartPalette(dark bool, st *style) palette {
-	k := paletteFor(dark)
+	k := st.palette(dark)
 	k.bodyUp, k.bodyDown = st.Up.or(k.up), st.Down.or(k.down)
 	return k.withInk(st, st.Background.or(k.bg))
+}
+
+// palette is the colors of the theme st has, before its own: 纯黑 is the
+// dark theme on black, what lies on it taken down with it, and the lines a
+// little stronger to still show.
+func (st *style) palette(dark bool) palette {
+	k := paletteFor(dark)
+	if dark && st.Theme == "black" {
+		k.bg, k.strip, k.sel, k.field = mygostyle.Hex("#000000"), mygostyle.Hex("#15161a"), mygostyle.Hex("#1b1c21"), mygostyle.Hex("#131417")
+		k.line, k.chip, k.label = mygostyle.Hex("#2a2b31"), mygostyle.Hex("#26272d"), mygostyle.Hex("#303138")
+		k.grid, k.hover = mygostyle.RGBA(255, 255, 255, 0.07), mygostyle.RGBA(255, 255, 255, 0.08)
+	}
+	return k
 }
 
 func themePalette(dark bool) palette {
