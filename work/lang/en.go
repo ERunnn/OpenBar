@@ -1284,7 +1284,6 @@ var en = map[string]string{
 	"%s 至少要两个数":                                    "%s takes two numbers at least",
 	"str.format 的第一个参数要是文字":                        "str.format's first argument must be text",
 	"str.length 要一段文字":                             "str.length takes text",
-	"str.contains 要两段文字":                           "str.contains takes two texts",
 	"timeframe.change 要写固定的周期，如 \"D\"":             "timeframe.change takes a fixed interval, as \"D\"",
 	"OpenBar 不支持 time() 的交易时段参数":                   "OpenBar does not support time()'s session argument",
 	"time() 的周期要写固定的，如 \"D\"":                      "time()'s interval must be fixed, as \"D\"",
@@ -1297,6 +1296,13 @@ var en = map[string]string{
 	// str.format's number placeholders.
 	"str.format 的 {%d,number} 要一个数字，这里给的是文字": "str.format's {%d,number} needs a number, but was given text",
 	"str.format 写不了数字格式 %q":                  "str.format can't write the number pattern %q",
+
+	// Looking into a text and changing it.
+	"str.substring 的起点 %d 超出了文字的长度 %d":         "str.substring's begin_pos %d is outside the text, %d characters long",
+	"str.substring 的终点 %d 在起点 %d 前面":           "str.substring's end_pos %d is before its begin_pos %d",
+	"str.repeat 的次数 %d 不能是负数":                  "str.repeat can't repeat a text %d times",
+	"str.repeat 的结果超过了 %d 个字":                  "str.repeat makes a text longer than %d characters",
+	"str.match 用不了正则表达式 %q（不支持前后断言、反向引用和占有量词）": "str.match can't use the regular expression %q (lookaround, backreferences and possessive quantifiers are not supported)",
 
 	// str.format_time and array percentiles.
 	"str.format_time 认不出时区 %q":             "str.format_time doesn't know the time zone %q",
