@@ -410,3 +410,49 @@ func TestPaneFocusShots(t *testing.T) {
 	doubleClickPane(tt, a.cell, 450, 180)
 	shot(t, tt, "pane-focus-restored")
 }
+
+// 双击图表 set to 重置图表 does what a double click did before panes were
+// maximized (#215): it resets the view, or opens a day's minutes. A pane
+// maximized when the setting changed can still be restored.
+func TestDoubleClickResetsWhenSet(t *testing.T) {
+	a := withIndicators("macd")
+	a.file = t.TempDir() + "/settings.json"
+	tt := newTester(a, true)
+	mainH := a.plotH
+	_, panes := a.layout(a.boxH - timeH)
+	doubleClickPane(tt, a.cell, 450, 180)
+	if a.plotH == mainH {
+		t.Fatal("a double click does not maximize by default")
+	}
+
+	openSettings(t, tt, "K线")
+	tt.Scroll(testPoint(700, 500), 0, 600) // the last on the page
+	tt.Frame()
+	click(t, tt, "最大化或还原窗格")
+	click(t, tt, "重置图表（日线打开分时）")
+	click(t, tt, "确认")
+	if got := loadSettings(a.file).Chart.DoubleClick; got != "reset" {
+		t.Fatalf("saved %q", got)
+	}
+	doubleClickPane(tt, a.cell, 450, 180)
+	if a.plotH != mainH {
+		t.Fatal("the pane maximized before stays so")
+	}
+
+	for name, y := range map[string]float32{"main": 180, "indicator": panes[0].y + panes[0].h/2, "time axis": a.boxH - timeH/2} {
+		a.view, a.scale = view{spacing: 16, offset: -25}, prices{manual: true, lo: 70000, hi: 90000}
+		tt.Frame()
+		doubleClickPane(tt, a.cell, 450, y)
+		if a.view != (view{spacing: defaultView().spacing, offset: a.home()}) || a.scale.manual || a.plotH != mainH {
+			t.Fatalf("%s: view %+v, scale %+v, height %v", name, a.view, a.scale, a.plotH)
+		}
+	}
+
+	a, tt = dailyApp(t)
+	a.set.Chart.DoubleClick = "reset"
+	i := len(a.bars) - 10
+	doubleClickPane(tt, a.cell, a.view.x(i, a.plotW, len(a.bars)), 180)
+	if a.intra == nil || a.intra.days[a.intra.last].T != a.bars[i].T {
+		t.Fatal("a double click on a day did not open its minutes")
+	}
+}

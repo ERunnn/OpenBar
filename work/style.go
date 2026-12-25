@@ -30,7 +30,11 @@ type style struct {
 	Volume                                 bool
 	Precision                              int    // decimals, -1 the market's
 	Zone                                   string // IANA, "" this machine's
-	ClickIntraday                          bool   // a click on a day's candle opens its minutes, as a double click does
+	ClickIntraday                          bool   // a click on a day's candle opens its minutes, as the right-click menu does
+	// DoubleClick is what a double click on the chart does: "" maximizes its
+	// pane, or restores it; "reset" is what it did before 0.20.7, opening a
+	// day's minutes on a chart of days and resetting the view elsewhere.
+	DoubleClick string `json:",omitempty"`
 
 	// 状态行
 	Title, Values, Change, VolumeValue    bool
@@ -389,6 +393,7 @@ var (
 	clocks      = []option{{"", "24 小时"}, {"12", "12 小时"}}
 	themes      = []option{{"", "跟随系统"}, {"light", "浅色"}, {"dark", "深色"}, {"black", "纯黑"}}
 	watchPlaces = []option{{"", "放在图表右边"}, {"bottom", "放在图表下方"}, {"window", "独立窗口"}, {"hidden", "隐藏"}}
+	dblClicks   = []option{{"", "最大化或还原窗格"}, {"reset", "重置图表（日线打开分时）"}}
 	crossStyles = []option{{"", "虚线"}, {"dotted", "点线"}, {"solid", "实线"}}
 	lineWidths  = []option{{"1", "1 像素"}, {"2", "2 像素"}, {"3", "3 像素"}, {"4", "4 像素"}}
 	textSizes   = []option{{"10", "10"}, {"11", "11"}, {"12", "12"}, {"13", "13"}, {"14", "14"}, {"15", "15"}, {"16", "16"}}

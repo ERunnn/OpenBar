@@ -378,7 +378,10 @@ var en = map[string]string{
 	"分时图":        "Intraday chart",
 	"单击 K 线打开分时": "Click opens intraday",
 	"打开当天分时图":    "Open this day's intraday chart",
-	"日线图可右键打开当天分时图；勾上后单击 K 线也能打开，双击用于最大化或还原窗格": "On a daily chart, right-click to open that day's intraday chart; enable this to open it with a single click too. Double-click maximizes or restores the pane",
+	"日线图可右键打开当天分时图；勾上后单击 K 线也能打开": "On a daily chart, right-click to open that day's intraday chart; enable this to open it with a single click too",
+	"双击图表":         "Double-click chart",
+	"最大化或还原窗格":     "Maximize or restore pane",
+	"重置图表（日线打开分时）": "Reset chart (daily: intraday)",
 
 	// The drawing tools.
 	"光标":     "Cursor",
