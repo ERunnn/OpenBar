@@ -1630,12 +1630,13 @@ func (a *application) loadBiquote() {
 
 // searchUS asks Yahoo for the US stocks and the European shares query
 // names, a moment after the typing stops, while Nasdaq's list is not in, or
-// once it is, for a query nothing on the computer finds (nestle, adyen); and
+// once it is, for a query nothing on the computer finds (nestle, adyen) or
+// one that is a share's whole code, which other exchanges may list too; and
 // Twelve Data's search too, with the user's key in use. Answers are kept by
 // query.
 func (a *application) searchUS(query string) {
 	q := strings.TrimSpace(query)
-	if q == "" || a.usFound[q] != nil || a.usAsking == q || a.us.list != nil && len(a.findings(q, 1)) > 0 {
+	if q == "" || a.usFound[q] != nil || a.usAsking == q || a.us.list != nil && len(a.findings(q, 1)) > 0 && !a.wholeCode(q) {
 		return
 	}
 	a.usAsking = q
@@ -1683,6 +1684,15 @@ func (a *application) searchUS(query string) {
 				})
 			})
 		})
+	})
+}
+
+// wholeCode is whether q is the code of a US or European share or fund the
+// search found: EXUS is one in New York, and others on Xetra and in London.
+func (a *application) wholeCode(q string) bool {
+	return slices.ContainsFunc(a.foundFor(q).hits, func(t market.Ticker) bool {
+		_, code, _ := strings.Cut(t.Symbol, ":")
+		return strings.EqualFold(code, q) && (market.IsUSStock(t.Symbol) || market.IsEurope(t.Symbol))
 	})
 }
 
