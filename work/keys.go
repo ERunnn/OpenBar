@@ -196,6 +196,7 @@ var (
 	keyCopy       = fixedKey{name: "复制选中的画线", keys: []ui.KeyShortcut{chord(ui.Cmd, ui.KeyC)}}
 	keyPaste      = fixedKey{name: "粘贴画线", keys: []ui.KeyShortcut{chord(ui.Cmd, ui.KeyV)}}
 	keyReplayStep = fixedKey{name: "步进", keys: []ui.KeyShortcut{chord(ui.Shift, ui.KeyRight)}}
+	keyReplayBack = fixedKey{name: "退一步", keys: []ui.KeyShortcut{chord(ui.Shift, ui.KeyLeft)}}
 	keyPickCancel = fixedKey{name: "取消选择起点", keys: []ui.KeyShortcut{chord(0, ui.KeyEscape)}}
 	keyDayBefore  = fixedKey{name: "前一天", keys: []ui.KeyShortcut{chord(0, ui.KeyLeft), chord(0, ui.KeyPageUp)}}
 	keyDayAfter   = fixedKey{name: "后一天", keys: []ui.KeyShortcut{chord(0, ui.KeyRight), chord(0, ui.KeyPageDown)}}
@@ -222,7 +223,7 @@ func init() {
 		{"窗口", window},
 		{"自选列表", []fixedKey{keyNextSymbol, keyPrevSymbol, keyTypeSearch, keyTypeIv, keyUnwatch}},
 		{"画线", []fixedKey{keyDrawEsc, keyEndPath, keyDelete, keyUndo, keyRedo, keyCopy, keyPaste}},
-		{"回放", []fixedKey{keyReplayStep, keyPickCancel}},
+		{"回放", []fixedKey{keyReplayStep, keyReplayBack, keyPickCancel}},
 		{"分时图", []fixedKey{keyDayBefore, keyDayAfter}},
 	}
 }
