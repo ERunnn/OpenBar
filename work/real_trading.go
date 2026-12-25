@@ -238,7 +238,7 @@ func realChartSymbol(cfg trading.Config, chart string) (string, error) {
 	if b, q, ok := strings.Cut(native, "_"); ok && ex.Name == "Gate" && b != "" && q != "" && !strings.Contains(q, "_") {
 		base, quote = b, q
 	} else {
-		for _, q := range []string{"USDT", "USDC", "FDUSD", "BTC", "ETH", "BNB", "EUR", "TRY"} {
+		for _, q := range []string{"USDT", "USDC", "FDUSD", "BTC", "ETH", "BNB", "EUR", "PLN", "TRY"} {
 			if strings.HasSuffix(code, q) && len(code) > len(q) {
 				quote = q
 				break
@@ -248,6 +248,9 @@ func realChartSymbol(cfg trading.Config, chart string) (string, error) {
 	}
 	if quote == "" || perp && quote != "USDT" {
 		return "", errors.New(lang.T("无法将当前图表转换为交易所交易对"))
+	}
+	if cfg.Site == trading.SiteEU && quote == "USDT" {
+		return "", errors.New(lang.F("Bybit 欧洲站没有 USDT 交易对，请改看 USDC 或 EUR 计价的图表，如 %s", "BYBIT:"+base+"USDC"))
 	}
 	switch cfg.Exchange {
 	case trading.OKX:
