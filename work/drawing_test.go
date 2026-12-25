@@ -481,6 +481,7 @@ func sampleDrawings(a *application) []drawing {
 		{ID: 11, Kind: "avwap", Pts: []point{pt(n-55, (b[n-55].H+b[n-55].L+b[n-55].C)/3)}, Width: 2, Color: hx("#2962ff"), BandMult: 1, Back: triOn, Opacity: 0.1},
 		{ID: 12, Kind: "path", Pts: []point{pt(n-40, lo), pt(n-34, hi), pt(n-28, mid)}, Width: 2, Color: hx("#e91e63")},
 		withLevels(drawing{ID: 13, Kind: "fib_channel", Pts: []point{pt(n-80, lo), pt(n-60, mid), pt(n-75, hi)}, Width: 1}),
+		withLevels(drawing{ID: 15, Kind: "fib_ext", Pts: []point{pt(n-24, lo), pt(n-14, mid), pt(n-8, lo)}, Width: 1, ExtR: true}),
 		withLevels(drawing{ID: 14, Kind: "gann_box", Pts: []point{pt(n-26, lo), pt(n-12, mid)}, Width: 1}),
 	}
 }

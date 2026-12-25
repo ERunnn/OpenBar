@@ -1575,7 +1575,6 @@ var en = map[string]string{
 	"盈亏比、价格区间和锚定 VWAP": "Long and short positions, price range and anchored VWAP",
 	"更多画笔工具":           "More brush tools",
 	"画笔和路径":            "Brush and path",
-	"斐波那契回撤、通道和江恩箱":    "Fib retracement, channel and Gann box",
 	"箭头颜色":             "Arrow color",
 	"大小":               "Size",
 	"箭头大小":             "Arrow size",
@@ -2595,4 +2594,8 @@ var en = map[string]string{
 	"取消选择起点":               "Stop picking the start",
 	"前一天":                  "Day before",
 	"后一天":                  "Day after",
+
+	"斐波那契趋势扩展":           "Fib trend extension",
+	"斐波那契回撤、趋势扩展、通道和江恩箱": "Fib retracement, trend extension, channel and Gann box",
+	"趋势线（三点之间的虚线）":       "Trend line (dashed, through the three points)",
 }

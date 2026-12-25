@@ -62,10 +62,10 @@ type drawing struct {
 	TextH     int      `json:",omitzero"` // textLeft…
 	TextV     int      `json:",omitzero"` // textAbove…
 
-	// A Fibonacci retracement's levels, nil for those before they could be
-	// set; their colors or its own; reversed; the levels' text (0 the
-	// values, 1 percent, 2 none) and which side it is on (0 left, 1 right);
-	// the line between its points.
+	// A Fibonacci retracement's or extension's levels, nil for those before
+	// they could be set; their colors or its own; reversed; the levels' text
+	// (0 the values, 1 percent, 2 none) and which side it is on (0 left, 1
+	// right); the line between its points.
 	Levels    []fibLevel `json:",omitzero"`
 	OneColor  bool       `json:",omitzero"`
 	Reverse   bool       `json:",omitzero"`
@@ -116,6 +116,7 @@ var drawTools = []drawTool{
 	{"curve", "曲线", 3, svg("<path d='M2.5 12Q8 2 13.5 12'/>")},
 	{"double_curve", "双曲线", 4, svg("<path d='M2 12C5 2 11 14 14 4'/>")},
 	{"fib", "斐波那契回撤", 2, svg("<path d='M2 3h12M2 6h12M2 8.5h12M2 13h12'/>")},
+	{"fib_ext", "斐波那契趋势扩展", 3, svg("<path d='M2 13.5 5 8l2.5 3.5' stroke-dasharray='1.4 1.6'/><path d='M7.5 11.5H14M7.5 8.5H14M7.5 5.5H14M7.5 2.5H14'/>")},
 	{"fib_channel", "斐波那契通道", 3, svg("<path d='M2 7.5 7.5 2M2 11 11 2M2 14.5 14.5 2M5.5 14.5 14.5 5.5'/>")},
 	{"gann_box", "江恩箱", 2, svg("<rect x='2.5' y='2.5' width='11' height='11'/><path d='M2.5 13.5 13.5 2.5M2.5 2.5l11 11M8 2.5v11M2.5 8h11' stroke-width='.8'/>")},
 	{"avwap", "锚定 VWAP", 1, svg("<circle cx='3' cy='11.5' r='1.7' fill='currentColor'/><path d='M4.5 10.6C7 9.6 10 8 14 5.5'/><path d='M5 8.2C7.8 6.8 10.8 5 14 2.5' stroke-dasharray='1.6 1.8' stroke-width='1.1'/><path d='M5 13C7.8 12.2 10.8 10.8 14 8.6' stroke-dasharray='1.6 1.8' stroke-width='1.1'/>")},
@@ -164,13 +165,17 @@ func findTool(tools []drawTool, kind string) (drawTool, bool) {
 }
 
 // fibPrice is the price of the level v of retracement d: 0 at its second
-// point, 1 at its first, or the other way reversed.
+// point, 1 at its first, or the other way reversed. An extension's 0 is its
+// third point, and its 1 the move from its first to its second on from there.
 func fibPrice(d *drawing, v float64) float64 {
-	p0, p1 := d.Pts[0].P, d.Pts[1].P
-	if d.Reverse {
-		p0, p1 = p1, p0
+	one, zero := d.Pts[0].P, d.Pts[1].P
+	if d.Kind == "fib_ext" {
+		one, zero = d.Pts[2].P+(d.Pts[1].P-d.Pts[0].P), d.Pts[2].P
 	}
-	return p1 + (p0-p1)*v
+	if d.Reverse {
+		one, zero = zero, one
+	}
+	return zero + (one-zero)*v
 }
 
 // spanX is how far across a box or a retracement from x0 to x1 runs: to
@@ -421,11 +426,15 @@ func (a *application) hits(m mapper, d *drawing, x, y float32) bool {
 		_, ys := m.xy(d.Pts[2])
 		x3, _ := m.xy(d.Pts[3])
 		return inside(x0, y1, x3, ys)
-	case "fib":
-		if fibTrendOn(d) && near(x0, y0, x1, y1) {
-			return true
+	case "fib", "fib_ext":
+		for _, pt := range d.Pts[1:] {
+			x1, y1 = m.xy(pt)
+			if fibTrendOn(d) && near(x0, y0, x1, y1) {
+				return true
+			}
+			x0, y0 = x1, y1
 		}
-		l, r := spanX(d, 0, m.w, x0, x1)
+		l, r := fibSpan(m, d, 0, m.w)
 		if x < l-hitTolerance || x > r+hitTolerance {
 			return false
 		}
@@ -905,8 +914,8 @@ func (a *application) drawOne(p *ui.Painter, plot ui.Rect, m mapper, k palette, 
 			l.lineTo(q[0], q[1])
 		}
 		l.flush()
-	case "fib":
-		a.drawFib(p, plot, m, d, x0, y0, x1, y1, col, w)
+	case "fib", "fib_ext":
+		a.drawFib(p, plot, m, d, col, w)
 	case "fib_channel":
 		a.drawFibChannel(p, plot, m, d, x0, y0, x1, y1, col, w)
 	case "gann_box":
@@ -971,12 +980,23 @@ func fibSize(d *drawing) float32 {
 	return 11
 }
 
-// drawFib draws a retracement: its levels across from one point to the
-// other, or on as it extends, the bands between them, their labels, and
-// the line between the points.
-func (a *application) drawFib(p *ui.Painter, plot ui.Rect, m mapper, d *drawing, x0, y0, x1, y1 float32, col mygostyle.Color, w float32) {
-	l, r := spanX(d, plot.X, plot.X+plot.W, x0, x1)
+// fibSpan is how far across the levels of a retracement or an extension run:
+// between its last two points, or on to left or right where it extends.
+func fibSpan(m mapper, d *drawing, left, right float32) (float32, float32) {
+	n := len(d.Pts)
+	return spanX(d, left, right, m.x(d.Pts[n-2].T), m.x(d.Pts[n-1].T))
+}
+
+// drawFib draws a retracement or an extension: its levels across, the bands
+// between them, their labels, and the line through its points, which is all
+// there is until its last point is being placed.
+func (a *application) drawFib(p *ui.Painter, plot ui.Rect, m mapper, d *drawing, col mygostyle.Color, w float32) {
+	l, r := fibSpan(m, d, 0, plot.W)
+	l, r = plot.X+l, plot.X+r
 	on := shownLevels(d)
+	if d == a.creating && a.stage < len(d.Pts)-1 {
+		on = nil
+	}
 	colOf := func(lv fibLevel) mygostyle.Color { return levelColor(d, lv, col) }
 	yOf := func(lv fibLevel) float32 { return plot.Y + m.y(fibPrice(d, lv.V)) }
 	if backOn(d) {
@@ -986,7 +1006,11 @@ func (a *application) drawFib(p *ui.Painter, plot ui.Rect, m mapper, d *drawing,
 		}
 	}
 	if fibTrendOn(d) {
-		strokeLine(p, x0, y0, x1, y1, 1, col.Alpha(0.6), lineDashed)
+		for i := range d.Pts[1:] {
+			x0, y0 := m.xy(d.Pts[i])
+			x1, y1 := m.xy(d.Pts[i+1])
+			strokeLine(p, plot.X+x0, plot.Y+y0, plot.X+x1, plot.Y+y1, 1, col.Alpha(0.6), lineDashed)
+		}
 	}
 	dec := a.chartDecimals(d.Pts[0].P)
 	for _, lv := range on {

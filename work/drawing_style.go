@@ -125,7 +125,9 @@ func fibLevels(d *drawing) []fibLevel {
 
 // hasLevels reports whether a drawing of kind is drawn at levels its
 // settings list.
-func hasLevels(kind string) bool { return kind == "fib" || kind == "fib_channel" || kind == "gann_box" }
+func hasLevels(kind string) bool {
+	return kind == "fib" || kind == "fib_ext" || kind == "fib_channel" || kind == "gann_box"
+}
 
 // oneColor reports whether d's levels take its color: as set, and for a
 // retracement drawn before its levels could be set.
@@ -173,7 +175,8 @@ func labelsOn(d *drawing) bool {
 // prices unless turned off.
 func statsOn(d *drawing) bool { return d.Stats.on(d.Kind != "trend" && d.Kind != "ray") }
 
-// fibTrendOn reports whether a retracement shows the line between its points.
+// fibTrendOn reports whether a retracement or an extension shows the line
+// through its points.
 func fibTrendOn(d *drawing) bool { return d.Trend.on(true) }
 
 // textColor is the color of d's text: as set, else its line's.
@@ -220,7 +223,7 @@ func hasLineStyle(kind string) bool {
 	return kind != "text" && kind != "range" && kind != "callout" && !arrow && !isPosition(kind)
 }
 func hasExtend(kind string) bool {
-	return kind == "trend" || kind == "ray" || kind == "channel" || kind == "rect" || kind == "fib" || kind == "fib_channel"
+	return kind == "trend" || kind == "ray" || kind == "channel" || kind == "rect" || kind == "fib" || kind == "fib_ext" || kind == "fib_channel"
 }
 func hasBack(kind string) bool {
 	return kind == "rect" || kind == "rotrect" || kind == "circle" || kind == "ellipse" || kind == "triangle" || kind == "channel" || hasLevels(kind) || kind == "avwap" || kind == "text" || kind == "range" || kind == "callout"
@@ -228,7 +231,7 @@ func hasBack(kind string) bool {
 func hasMid(kind string) bool { return kind == "channel" || kind == "rect" }
 func hasLabels(kind string) bool {
 	return kind == "trend" || kind == "ray" || kind == "hline" || kind == "hray" || kind == "vline" || kind == "rect" || kind == "avwap" ||
-		kind == "fib_channel" || kind == "gann_box"
+		kind == "fib_ext" || kind == "fib_channel" || kind == "gann_box"
 }
 func hasText(kind string) bool {
 	_, arrow := arrowKind(kind)
@@ -285,6 +288,8 @@ func builtinDrawing(kind string) drawing {
 	switch kind {
 	case "fib", "fib_channel":
 		d.Width, d.Levels = 1, defaultFibLevels()
+	case "fib_ext": // its levels are targets, for the bars to come
+		d.Width, d.Levels, d.ExtR = 1, defaultFibLevels(), true
 	case "gann_box":
 		d.Width, d.Levels = 1, gannLevels()
 	case "avwap":
