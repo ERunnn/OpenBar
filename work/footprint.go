@@ -889,7 +889,7 @@ func (p *pacer) hold(d time.Duration) {
 // why, or that its trades are coming.
 func (a *application) fpHint() string {
 	if _, ok := a.tradesOf(a.symbol); !ok {
-		return lang.T("足迹图目前只支持币安现货和永续")
+		return lang.T("当前品种不支持足迹图")
 	}
 	if a.view.spacing < fpBarSpacing {
 		return lang.T("放大后显示足迹")

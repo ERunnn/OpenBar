@@ -10,6 +10,7 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	mygostyle "github.com/egoist/mygo/style"
@@ -22,7 +23,7 @@ import (
 
 // 订单流 › 爆仓价位热力图: where the positions opened over a window would be
 // liquidated, by the model of deriv.BuildMap, drawn faintly behind the
-// candles. It reads its own bars and open interest, Binance's at the
+// candles. It reads its own bars and open interest from the chart's exchange, at the
 // window's period, whatever the chart's bars are.
 
 // liqMapWindows are the windows the model runs over: the period of its
@@ -106,7 +107,7 @@ func (a *application) liqMapWin() int {
 
 func (liqMapKind) rev(a *application) int64 {
 	win := a.liqMapWin()
-	if win < 0 || !binancePerp(a.symbol) {
+	if win < 0 || !supportsPerpDerivatives(a.symbol) {
 		return 0
 	}
 	if s := a.lmap; s != nil && s.sym == a.symbol && s.gen == a.gen && s.win == win {
@@ -191,8 +192,19 @@ func loadLiqMap(ctx context.Context, src derivSource, sym string, w liqMapWindow
 		}
 	}
 	samples := make([]deriv.OISample, len(hist))
+	buyShare := make(map[int64]float64)
 	for i, h := range hist {
 		samples[i] = deriv.OISample{T: h.T, OI: h.OI}
+		if h.TakerBuyShare != nil {
+			buyShare[h.T] = *h.TakerBuyShare
+		}
+	}
+	for i := range bars {
+		if share, ok := buyShare[bars[i].T]; ok {
+			bars[i].Buy = bars[i].V * share
+		} else if strings.HasPrefix(sym, "GATE:") {
+			bars[i].Buy = bars[i].V / 2
+		}
 	}
 	deriv.AttachOI(bars, samples, w.periodMs)
 	r, ok := deriv.PriceRange(bars)
@@ -209,7 +221,7 @@ func (s *liqMapState) clusters(price float64) deriv.Clusters {
 
 // legend says it is a model's, and its strongest bands either side.
 func (l liqMapKind) legend(a *application, k palette) []ui.Span {
-	if !binancePerp(a.symbol) {
+	if !supportsPerpDerivatives(a.symbol) {
 		return nil
 	}
 	s := a.lmap
@@ -410,5 +422,54 @@ func (s *liqMapState) project(bounds image.Rectangle) {
 			draw.Draw(img, b.r.Sub(l.rect.Min), liqMapRamp[b.level], image.Point{}, draw.Src)
 		}
 		s.screen = append(s.screen, liqMapLayer{ui.NewBitmap(img), l.rect})
+	}
+}
+
+// drawLiqProfile shows the latest estimated distribution along the price axis.
+func (a *application) drawLiqProfile(p *ui.Painter, plot ui.Rect, y func(float64) float32, k palette) {
+	s := a.lmap
+	if s == nil || s.sym != a.symbol || s.gen != a.gen || s.win != a.liqMapWin() {
+		return
+	}
+	for _, ind := range a.indicators {
+		if ind.Kind != "liqmap" || !a.indShown(&ind) {
+			continue
+		}
+		if len(ind.Params) < 2 || ind.Params[1] == 0 {
+			return
+		}
+		break
+	}
+	m := s.m.latest
+	if m.Bins <= 0 || len(m.Long) != m.Bins || len(m.Short) != m.Bins || a.liqMapWin() < 0 {
+		return
+	}
+	peak := float32(0)
+	for i, long := range m.Long {
+		peak = max(peak, long+m.Short[i])
+	}
+	if peak <= 0 {
+		return
+	}
+	width := min(104, plot.W*0.18)
+	step := (m.Range.Max - m.Range.Min) / float64(m.Bins)
+	for i, long := range m.Long {
+		short := m.Short[i]
+		if long+short == 0 {
+			continue
+		}
+		y0 := y(m.Range.Min + float64(i+1)*step)
+		y1 := y(m.Range.Min + float64(i)*step)
+		if y1 < plot.Y || y0 > plot.Y+plot.H {
+			continue
+		}
+		l, r := width*long/peak, width*short/peak
+		x := plot.X + plot.W
+		if l > 0 {
+			p.Fill(ui.Rect{X: x - l, Y: y0, W: l, H: max(1, y1-y0)}, k.down.Alpha(0.70), 0)
+		}
+		if r > 0 {
+			p.Fill(ui.Rect{X: x - l - r, Y: y0, W: r, H: max(1, y1-y0)}, k.up.Alpha(0.70), 0)
+		}
 	}
 }

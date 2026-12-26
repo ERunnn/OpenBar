@@ -1016,7 +1016,8 @@ func (a *application) drawChartBase(p *ui.Painter, r ui.Rect, k palette, hx, hy 
 			}
 			a.drawOverlays(canvas{p: p, r: plot, x: xAt, y: y, from: from, to: to, bw: bw, px: px, sp: v.spacing, mid: mid, k: k, main: true,
 				hx: r.X + hx, hy: r.Y + hy, over: over})
-			a.drawLiqBubbles(p, plot, bars, from, to, xAt, y, k)
+			a.drawLiqProfile(p, plot, y, k)
+		a.drawLiqBubbles(p, plot, bars, from, to, xAt, y, k)
 			drawCompares(p, cmps, xAt, y, from, to)
 			a.drawGEXLevels(p, plot, y, mid, px, k)
 			a.drawBookWalls(p, plot, y, k)
