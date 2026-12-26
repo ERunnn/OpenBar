@@ -62,6 +62,33 @@ func TestGateOrderFlowFields(t *testing.T) {
 	}
 }
 
+func TestGateTradesByTime(t *testing.T) {
+	const start int64 = 1798267694000
+	var queries []string
+	mock := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		args := r.URL.Query()
+		queries = append(queries, args.Get("from")+"/"+args.Get("to"))
+		var body string
+		switch args.Get("from") + "/" + args.Get("to") {
+		case "1798267694/1798267696":
+			// Force the window to split before counting it as complete.
+			body = "[" + strings.Repeat("{},", tradePage-1) + "{}]"
+		case "1798267694/1798267695":
+			body = `[{"id":"10","create_time_ms":"1798267694505.1","currency_pair":"TEST_USDT","side":"buy","amount":"1","price":"100"},{"id":"11","create_time_ms":"1798267695000.0","currency_pair":"TEST_USDT","side":"sell","amount":"2","price":"100"}]`
+		case "1798267695/1798267696":
+			body = `[{"id":"11","create_time_ms":"1798267695000.0","currency_pair":"TEST_USDT","side":"sell","amount":"2","price":"100"}]`
+		default:
+			t.Errorf("unexpected interval %s", r.URL.RawQuery)
+			body = "[]"
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}, Request: r}, nil
+	})}
+	rows, err := (Gate{HTTP: mock}).TradesByTime(context.Background(), "GATE:TEST_USDT", start, start+2000)
+	if err != nil || len(rows) != 2 || rows[0].ID != 10 || rows[1].ID != 11 || len(queries) != 3 {
+		t.Fatalf("trade window: %+v, queries %v, %v", rows, queries, err)
+	}
+}
+
 func TestGateOrderFlowLive(t *testing.T) {
 	if os.Getenv("CANDLE_LIVE") == "" {
 		t.Skip("CANDLE_LIVE is not set")

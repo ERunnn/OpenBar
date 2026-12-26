@@ -73,6 +73,9 @@ func (k tradeFlowKind) status(a *application) (hint string, ok bool) {
 		return lang.T("当前品种没有逐笔成交数据"), false
 	}
 	if fp := a.fp; fp == nil || !fp.complete(fp.need.Load(), a.intervalMs()) {
+		if fp != nil && fp.historyLimited {
+			return lang.T("更早的逐笔成交不可用"), true
+		}
 		return lang.T("载入成交中…"), true
 	}
 	return "", true

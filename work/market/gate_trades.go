@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -13,8 +14,15 @@ import (
 	"time"
 )
 
+// ErrTradeHistoryUnavailable marks the end of the public trade history.
+var ErrTradeHistoryUnavailable = errors.New("more trade history is unavailable")
+
 func (g Gate) TradesBefore(ctx context.Context, symbol string, beforeID int64) ([]Trade, error) {
-	return g.tradePage(ctx, symbol, beforeID, true)
+	rows, err := g.tradePage(ctx, symbol, beforeID, true)
+	if err == nil && len(rows) == 0 {
+		return nil, ErrTradeHistoryUnavailable
+	}
+	return rows, err
 }
 
 func (g Gate) TradesFrom(ctx context.Context, symbol string, fromID int64) ([]Trade, error) {
@@ -33,17 +41,7 @@ func (g Gate) DayTrades(context.Context, string, int64, func(Trade)) error {
 func (g Gate) tradePage(ctx context.Context, symbol string, cursor int64, before bool) ([]Trade, error) {
 	code := Code(symbol)
 	q := url.Values{"limit": {strconv.Itoa(tradePage)}}
-	path, mult := "/spot/trades", 1.0
-	var err error
-	if g.Perp {
-		path = "/futures/usdt/trades"
-		q.Set("contract", code)
-		mult, err = gateQuantoMultiplier(ctx, g.HTTP, code)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		q.Set("currency_pair", code)
+	if !g.Perp {
 		q.Set("reverse", strconv.FormatBool(before))
 	}
 	if cursor > 0 {
@@ -51,22 +49,67 @@ func (g Gate) tradePage(ctx context.Context, symbol string, cursor int64, before
 	} else if before {
 		return nil, nil
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, gateREST+path+"?"+q.Encode(), nil)
+	rows, _, err := g.requestTrades(ctx, code, q)
+	if before && cursor > 0 {
+		rows = slices.DeleteFunc(rows, func(t Trade) bool { return t.ID >= cursor })
+	}
+	return rows, err
+}
+
+// TradesByTime reads public trades in [from, to), in Unix milliseconds.
+func (g Gate) TradesByTime(ctx context.Context, symbol string, from, to int64) ([]Trade, error) {
+	if from >= to {
+		return nil, nil
+	}
+	q := url.Values{
+		"limit": {strconv.Itoa(tradePage)},
+		"from":  {strconv.FormatInt(from/1000, 10)},
+		"to":    {strconv.FormatInt((to+999)/1000, 10)},
+	}
+	rows, rawCount, err := g.requestTrades(ctx, Code(symbol), q)
 	if err != nil {
 		return nil, err
+	}
+	if rawCount == tradePage {
+		mid := (from/1000 + ((to-1)/1000-from/1000+1)/2) * 1000
+		if mid <= from || mid >= to {
+			return nil, ErrTradeHistoryUnavailable
+		}
+		left, err := g.TradesByTime(ctx, symbol, from, mid)
+		if err != nil {
+			return nil, err
+		}
+		right, err := g.TradesByTime(ctx, symbol, mid, to)
+		return append(left, right...), err
+	}
+	return slices.DeleteFunc(rows, func(t Trade) bool { return t.T < from || t.T >= to }), nil
+}
+
+func (g Gate) requestTrades(ctx context.Context, code string, q url.Values) ([]Trade, int, error) {
+	path, mult := "/spot/trades", 1.0
+	var err error
+	if g.Perp {
+		path = "/futures/usdt/trades"
+		q.Set("contract", code)
+		mult, err = gateQuantoMultiplier(ctx, g.HTTP, code)
+		if err != nil {
+			return nil, 0, err
+		}
+	} else {
+		q.Set("currency_pair", code)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, gateREST+path+"?"+q.Encode(), nil)
+	if err != nil {
+		return nil, 0, err
 	}
 	if g.Perp {
 		req.Header.Set("X-Gate-Size-Decimal", "1")
 	}
 	body, err := send(g.HTTP, req)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	rows, err := gateTrades(body, g.Perp, code, mult)
-	if before && cursor > 0 {
-		rows = slices.DeleteFunc(rows, func(t Trade) bool { return t.ID >= cursor })
-	}
-	return rows, err
+	return decodeGateTrades(body, g.Perp, code, mult)
 }
 
 func (g Gate) StreamTrades(ctx context.Context, symbol string, fn func(Trade)) error {
@@ -160,15 +203,20 @@ type gateTrade struct {
 }
 
 func gateTrades(body []byte, perp bool, code string, mult float64) ([]Trade, error) {
+	rows, _, err := decodeGateTrades(body, perp, code, mult)
+	return rows, err
+}
+
+func decodeGateTrades(body []byte, perp bool, code string, mult float64) ([]Trade, int, error) {
 	var rows []gateTrade
 	if len(body) != 0 && body[0] == '{' {
 		var row gateTrade
 		if err := json.Unmarshal(body, &row); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		rows = []gateTrade{row}
 	} else if err := json.Unmarshal(body, &rows); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	out := make([]Trade, 0, len(rows))
 	for _, r := range rows {
@@ -193,5 +241,5 @@ func gateTrades(body []byte, perp bool, code string, mult float64) ([]Trade, err
 		out = append(out, Trade{ID: id, T: int64(stamp), Price: float64(r.Price), Qty: qty, Buy: buy})
 	}
 	slices.SortFunc(out, func(a, b Trade) int { return cmp.Compare(a.ID, b.ID) })
-	return slices.CompactFunc(out, func(a, b Trade) bool { return a.ID == b.ID }), nil
+	return slices.CompactFunc(out, func(a, b Trade) bool { return a.ID == b.ID }), len(rows), nil
 }

@@ -51,6 +51,8 @@ type liqMapState struct {
 	rev         int64
 	bitmap      *ui.Bitmap
 	bitmapRev   int64
+	brightness  float32
+	ramp        [17]*image.Uniform
 	cols, edges []image.Point // snapped column extents and (boundary, boundary+1 DIP) for each price
 	screen      []liqMapLayer
 	bounds      image.Rectangle
@@ -254,16 +256,23 @@ var (
 	liqMapHigh = mygostyle.Hex("#ffca28")
 )
 
-var liqMapRamp = func() (ramp [17]*image.Uniform) {
+var liqMapRamp = liqMapColors(1)
+
+func liqMapColors(brightness float32) (ramp [17]*image.Uniform) {
 	for i := range ramp {
 		t := float32(i) / 16
-		c := liqMapLow.Mix(liqMapHigh, t).Alpha(0.05 + 0.25*t)
+		c := liqMapLow.Mix(liqMapHigh, t).Alpha((0.05 + 0.25*t) * brightness)
 		ramp[i] = image.NewUniform(color.RGBA{R: mul(c.R, c.A), G: mul(c.G, c.A), B: mul(c.B, c.A), A: c.A})
 	}
 	return
-}()
+}
 
-func (s *liqMapState) rebuildTexture() {
+func (s *liqMapState) rebuildTexture(brightness float32) {
+	s.ramp = liqMapRamp
+	if brightness != 1 {
+		s.ramp = liqMapColors(brightness)
+	}
+	s.brightness = brightness
 	m := s.m
 
 	img := image.NewRGBA(image.Rect(0, 0, len(m.Times), m.Bins))
@@ -272,7 +281,7 @@ func (s *liqMapState) rebuildTexture() {
 			i := c*m.Bins + b
 			lv := m.levels[i]
 			if lv > 0 {
-				img.SetRGBA(c, m.Bins-1-b, liqMapRamp[lv].C.(color.RGBA))
+				img.SetRGBA(c, m.Bins-1-b, s.ramp[lv].C.(color.RGBA))
 			}
 		}
 	}
@@ -303,8 +312,9 @@ func (a *application) drawLiqMap(p *ui.Painter, plot ui.Rect, bars []market.Bar,
 	if len(m.Times) == 0 || m.Bins <= 0 {
 		return
 	}
-	if s.bitmap == nil || s.bitmapRev != s.rev {
-		s.rebuildTexture()
+	brightness := a.liqMapBrightness()
+	if s.bitmap == nil || s.bitmapRev != s.rev || s.brightness != brightness {
+		s.rebuildTexture(brightness)
 	}
 	sc := p.Scale()
 	pixel := func(v float32) int { return int(math.Floor(float64(v*sc) + 0.5)) }
@@ -419,10 +429,23 @@ func (s *liqMapState) project(bounds image.Rectangle) {
 	for _, l := range layers {
 		img := image.NewRGBA(image.Rect(0, 0, l.rect.Dx(), l.rect.Dy()))
 		for _, b := range l.bands {
-			draw.Draw(img, b.r.Sub(l.rect.Min), liqMapRamp[b.level], image.Point{}, draw.Src)
+			draw.Draw(img, b.r.Sub(l.rect.Min), s.ramp[b.level], image.Point{}, draw.Src)
 		}
 		s.screen = append(s.screen, liqMapLayer{ui.NewBitmap(img), l.rect})
 	}
+}
+
+func (a *application) liqMapBrightness() float32 {
+	for _, ind := range a.indicators {
+		if ind.Kind != "liqmap" || !a.indShown(&ind) {
+			continue
+		}
+		if len(ind.Params) > 2 && ind.Params[2] > 0 {
+			return float32(min(max(ind.Params[2], 25), 200) / 100)
+		}
+		break
+	}
+	return 1
 }
 
 // drawLiqProfile shows the latest estimated distribution along the price axis.

@@ -11,6 +11,8 @@ func init() {
 		"单位":    "Unit",
 		"币":     "Coin",
 		"仅支持币安和 Gate 的 U 本位永续": "Binance and Gate USDT-margined perpetuals only",
+		"更早的逐笔成交不可用":           "Earlier trades are unavailable",
+		"热力图亮度 (%)":            "Heatmap brightness (%)",
 		"右侧清算分布":               "Liquidation profile on the right",
 		"自 %s 起 · Gate 公开清算轮询": "Since %s · polling Gate public liquidations",
 		"新多":                   "New longs",
